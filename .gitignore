@@ -1,0 +1,21 @@
+# Local credentials and environment overrides
+.env
+.env.*
+!.env.example
+/.deploy.env
+/.deploy-env.*
+
+# Local data and runtime files
+/.runtime/
+/.deploy-data/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Vue and Node.js
+node_modules/
+/frontend/dist/
+npm-debug.log*
