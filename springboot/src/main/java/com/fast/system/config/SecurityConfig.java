@@ -2,10 +2,12 @@ package com.fast.system.config;
 
 import com.fast.system.configure.JwtAuthenticationEntryPoint;
 import com.fast.system.configure.JwtAuthenticationTokenFilter;
+import com.fast.system.configure.PublicRateLimitFilter;
 import com.fast.system.configure.TokenService;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
@@ -16,6 +18,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 @Configuration
+@EnableConfigurationProperties(PublicRateLimitFilter.Limits.class)
 @RequiredArgsConstructor
 public class SecurityConfig {
     private final JwtAuthenticationEntryPoint authenticationEntryPoint;
@@ -23,7 +26,7 @@ public class SecurityConfig {
     private final TokenService tokenService;
 
     @Bean
-    protected SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    protected SecurityFilterChain filterChain(HttpSecurity http, PublicRateLimitFilter.Limits limits) throws Exception {
         return http.cors(Customizer.withDefaults())
                 .csrf(AbstractHttpConfigurer::disable)
                 .headers(h -> h.frameOptions(frame -> frame.sameOrigin()))
@@ -54,6 +57,7 @@ public class SecurityConfig {
                             response.setStatus(HttpServletResponse.SC_OK);
                         }))
                 .addFilterBefore(authenticationTokenFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new PublicRateLimitFilter(limits), JwtAuthenticationTokenFilter.class)
                 .build();
     }
 }

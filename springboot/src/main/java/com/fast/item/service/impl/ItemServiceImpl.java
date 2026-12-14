@@ -6,6 +6,8 @@ import com.fast.item.domain.Item;
 import com.fast.item.mapper.ItemMapper;
 import com.fast.item.service.IItemService;
 import com.fast.mail.service.EmailPreferences;
+import com.fast.system.domain.LoginUser;
+import com.fast.system.service.WxContentSecurityService;
 import com.fast.system.utils.SecurityUtils;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
@@ -22,6 +24,8 @@ public class ItemServiceImpl implements IItemService {
     private ItemMapper itemMapper;
     @Resource
     private EmailPreferences emailPreferences;
+    @Resource
+    private WxContentSecurityService contentSecurity;
 
     /**
      * 分页查询物品列表
@@ -43,10 +47,17 @@ public class ItemServiceImpl implements IItemService {
     @Override
     @Transactional
     public int insertItem(Item item) {
+        return insertItem(item, SecurityUtils.getLoginUser());
+    }
+
+    @Override
+    @Transactional
+    public int insertItem(Item item, LoginUser publisher) {
+        checkContent(item, publisher);
         //发布人不信前端传的, 直接取当前登录用户, 防止冒充别人发布
         item.setItemId(null);
         item.setCreateTime(new java.util.Date());
-        item.setUserId(SecurityUtils.getUserId());
+        item.setUserId(publisher.getUserId());
         //新发布的信息默认是"进行中", 浏览量从0开始
         item.setStatus("open");
         item.setViews(0);
@@ -64,11 +75,18 @@ public class ItemServiceImpl implements IItemService {
      */
     @Override
     public int updateItem(Item item) {
-        if (!SecurityUtils.getLoginUser().isAdmin()) checkOwner(item.getItemId());
+        LoginUser publisher = SecurityUtils.getLoginUser();
+        if (!publisher.isAdmin()) checkOwner(item.getItemId());
+        checkContent(item, publisher);
         item.setUserId(null);
         item.setViews(null);
         item.setCreateTime(null);
         return itemMapper.updateById(item);
+    }
+
+    private void checkContent(Item item, LoginUser publisher) {
+        contentSecurity.checkText(publisher.getWxOpenId(), 3, item.getTitle(), item.getDescription(),
+                item.getLocation(), item.getContact());
     }
 
     /**

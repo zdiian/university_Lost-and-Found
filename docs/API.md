@@ -11,6 +11,7 @@
 | 200 | 检查 JSON 中的 `code`。退出响应体为空，流式请求读取 SSE |
 | 401 | 缺少认证、签名无效、过期、已撤销或用户不存在。清除登录态 |
 | 403 | 当前角色或对象归属不符合要求 |
+| 429 | 触发每分钟请求上限，JSON 返回 `code=429` 和 `msg=请求过于频繁，请稍后再试`。AI 请求也可能在 SSE 开始前收到此响应 |
 | 其他 4xx、5xx | 还可能来自代理、容器或网关，不保证采用同一 JSON 格式 |
 
 业务码 `200` 表示操作成功，`500` 表示校验失败、处理异常或操作未生效，可以向用户展示 `msg`。例如错误密码通常返回 HTTP 200、业务码 500。认证和授权失败通常分别返回 HTTP 401、403 及同名业务码。不要仅凭 HTTP 200 判断成功。
@@ -20,6 +21,14 @@
 ```json
 {"code":200,"msg":"查询列表成功","rows":[],"total":0}
 ```
+
+## 公网限流与微信内容检测
+
+后端默认按单实例、来源 IP 和接口组分别计数，每组从首次请求起计算 60 秒。登录、注册和微信登录合计 60 次，AI 对话 20 次，通用上传和头像合计 30 次，所有物品的浏览量递增合计 120 次。仅本机回环代理可传递客户端 IP，优先使用 `X-Real-IP`，其次取 `X-Forwarded-For` 首个地址。代理应覆盖外部传入的这两个头。重启会清空计数。
+
+生产启用 `WX_SECURITY_CHECK_ENABLED=true` 后，有微信身份的用户在发布（包括 AI 代发）、编辑、私聊和修改昵称时会检测文本。上传图片和头像在保存前送检，超过 950,000 字节时仅压缩送检副本，原文件保持不变。无微信身份时跳过检测。明确违规或需复审的文本、违规图片均拒绝写入，普通 HTTP 接口返回 HTTP 200、业务码 500 和修改提示。
+
+微信服务异常或图片无法解码时，默认记录脱敏告警并放行。设置 `WX_SECURITY_FAIL_OPEN=false` 后，此类异常也会阻断操作，提示“内容安全校验服务暂不可用，请稍后重试”。生产使用官方 API 地址，避免将凭据和用户内容发送到其他服务。
 
 ## 登录、用户与资料
 
@@ -31,7 +40,7 @@
 | POST | `/wx-login` | 公开 | `code` 和可选 `userInfo`，其中有 `nickName, avatarUrl, gender`。返回 `token, isNewUser, user` |
 | POST | `/logout` | 登录时使用 | 携带当前令牌，无请求体，返回 HTTP 200 |
 | GET | `/getInfo` | 登录 | `data` 为当前用户资料 |
-| PUT | `/system/user/profile` | 登录 | 可改 `userName, sex, avatar`，用户 ID 取自当前身份 |
+| PUT | `/system/user/profile` | 登录 | 可改 `userName, sex, avatar`，用户 ID 取自当前身份。昵称兼容 `nickName`，两者同时存在时都检测，保存 `userName` |
 | PUT | `/system/user/profile/updatePwd` | 登录 | `oldPassword, newPassword`。客户端可传 `confirmPassword`，服务端核验旧密码和新旧差异 |
 | POST | `/system/user/profile/avatar` | 登录 | 表单字段 `file`，返回顶层 `imgUrl` |
 | GET | `/system/user/selectUserList` | 管理 | 分页，可选 `userId, userName` |
