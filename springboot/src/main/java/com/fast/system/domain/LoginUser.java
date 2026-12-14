@@ -14,11 +14,14 @@ import java.util.List;
 public final class LoginUser implements UserDetails {
     private final Long userId;
     private final String username;
+    @JsonIgnore
+    private final transient String wxOpenId;
     private final boolean admin;
 
     public LoginUser(User user) {
         userId = user.getUserId();
         username = user.getUserName();
+        wxOpenId = user.getWxOpenId();
         admin = RoleIdConstants.ADMIN_ROLE_ID.equals(user.getRoleId());
     }
 

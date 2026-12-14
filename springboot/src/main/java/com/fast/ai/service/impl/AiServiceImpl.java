@@ -6,6 +6,7 @@ import com.fast.ai.service.IAiService;
 import com.fast.content.mapper.CategoryMapper;
 import com.fast.item.domain.Item;
 import com.fast.item.mapper.ItemMapper;
+import com.fast.item.service.IItemService;
 import com.fast.system.domain.LoginUser;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.Resource;
@@ -40,6 +41,9 @@ public class AiServiceImpl implements IAiService {
 
     @Resource
     private ItemMapper itemMapper;
+
+    @Resource
+    private IItemService itemService;
 
     @Resource
     private CategoryMapper categoryMapper;
@@ -85,7 +89,7 @@ public class AiServiceImpl implements IAiService {
         }
 
         //每次请求new一个工具箱: 隔离本次命中的物品, 同时把登录用户存进去(异步线程里取不到ThreadLocal)
-        AiTools aiTools = new AiTools(itemMapper, categoryMapper, loginUser);
+        AiTools aiTools = new AiTools(itemMapper, categoryMapper, loginUser, itemService);
 
         Flux<String> stream;
         try {

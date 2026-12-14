@@ -65,6 +65,11 @@
     <view class="tip-box">
       <text class="tip-text">{{item.type === 'found' ? '认领时请准确描述物品特征，核对无误后当面交接' : '如有拾获请通过联系方式与失主取得联系，感谢帮助'}}</text>
     </view>
+
+    <!-- 异常内容举报/反馈（仅非本人帖子展示，走微信官方反馈通道） -->
+    <view wx:if="{{!isMine}}" class="report-row">
+      <button class="report-btn" open-type="feedback">信息异常或涉嫌违规？点此反馈</button>
+    </view>
   </view>
 
   <!-- ========== 发布人卡片 ========== -->
@@ -164,3 +169,4 @@
   />
 
 </view>
+<privacy-popup />

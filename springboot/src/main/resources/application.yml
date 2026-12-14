@@ -54,3 +54,16 @@ token:
 wx:
   appid: ${WX_APPID}
   secret: ${WX_SECRET}
+  security:
+    enabled: ${WX_SECURITY_CHECK_ENABLED:false}
+    api-base: ${WX_SECURITY_API_BASE:https://api.weixin.qq.com}
+    fail-open: ${WX_SECURITY_FAIL_OPEN:true}
+    timeout-ms: ${WX_SECURITY_TIMEOUT_MS:5000}
+
+security:
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    auth-per-minute: ${RATE_LIMIT_AUTH_PER_MIN:60}
+    ai-per-minute: ${RATE_LIMIT_AI_PER_MIN:20}
+    upload-per-minute: ${RATE_LIMIT_UPLOAD_PER_MIN:30}
+    views-per-minute: ${RATE_LIMIT_VIEWS_PER_MIN:120}

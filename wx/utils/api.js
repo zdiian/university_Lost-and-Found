@@ -72,6 +72,15 @@ function request(options) {
           return
         }
 
+        if (res.statusCode === 429) {
+          const limitMsg = (res.data && res.data.msg) || '请求过于频繁，请稍后再试'
+          if (!silent) {
+            wx.showToast({ title: limitMsg, icon: 'none' })
+          }
+          reject(new Error(limitMsg))
+          return
+        }
+
         if (res.statusCode !== 200) {
           if (!silent) {
             wx.showToast({ title: '请求失败: ' + res.statusCode, icon: 'none' })
@@ -203,6 +212,17 @@ function upload(filePath) {
         'Authorization': 'Bearer ' + token
       },
       success(res) {
+        if (res.statusCode === 429) {
+          let limitMsg = '上传过于频繁，请稍后再试'
+          try {
+            const parsed = JSON.parse(res.data)
+            if (parsed && parsed.msg) limitMsg = parsed.msg
+          } catch (e) {}
+          wx.showToast({ title: limitMsg, icon: 'none' })
+          reject(new Error(limitMsg))
+          return
+        }
+
         // uploadFile 返回的是字符串，得自己解析成对象
         let bizData
         try {

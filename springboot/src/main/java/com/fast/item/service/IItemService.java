@@ -2,6 +2,7 @@ package com.fast.item.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fast.item.domain.Item;
+import com.fast.system.domain.LoginUser;
 
 /**
  * 失物/寻物信息 业务接口
@@ -21,6 +22,9 @@ public interface IItemService {
      * @return 是否新增成功
      */
     int insertItem(Item item);
+
+    /** 异步代发沿用服务端在发起请求时认证的用户。 */
+    int insertItem(Item item, LoginUser publisher);
 
     /**
      * 修改物品信息

@@ -510,6 +510,19 @@ Page({
     wx.switchTab({ url: '/pages/message/index' })
   },
 
+  /** 打开微信官方用户隐私保护指引 */
+  onOpenPrivacyContract() {
+    if (typeof wx.openPrivacyContract === 'function') {
+      wx.openPrivacyContract({
+        fail: () => {
+          toast.info('当前环境暂无法打开隐私保护指引')
+        }
+      })
+    } else {
+      toast.info('请升级微信客户端后查看隐私保护指引')
+    }
+  },
+
   handleLogout() {
     toast.confirm('确定要退出登录吗？', '提示').then(() => {
       logout().then(() => {

@@ -1,7 +1,9 @@
-"""隔离验收。只启动临时 MySQL，使用随机凭据与测试数据，不读取本地 .env。"""
+"""隔离验收。仅使用临时 MySQL、回环微信模拟服务和随机测试凭据，不读取项目 .env。"""
 import base64
+from contextlib import contextmanager
 import hashlib
 import hmac
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
@@ -13,6 +15,8 @@ import subprocess as sp
 import tempfile
 import threading
 import time
+import zlib
+from urllib.parse import parse_qs, urlsplit
 from urllib import request, error
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,11 +27,30 @@ JAVA_CMD = ["java", "-Dfile.encoding=UTF-8", "-cp", CP]
 APP = JAVA_CMD + ["com.fast.SpringbootApplication"]
 MIGRATE = JAVA_CMD + [str(ROOT / "database/migrations/PasswordMigration.java")]
 ENV = {k: v for k, v in os.environ.items() if not k.startswith(
-    ("SPRING_", "DB_", "JWT_", "WX_", "DEEPSEEK_", "MYSQL", "MIGRATION_", "SERVER_", "FILE_UPLOAD_", "TOKEN_"))}
+    ("SPRING_", "DB_", "JWT_", "WX_", "DEEPSEEK_", "MYSQL", "MIGRATION_", "SERVER_", "FILE_UPLOAD_", "TOKEN_",
+     "RATE_LIMIT_", "SECURITY_RATE_LIMIT_", "MAIL_"))}
 ENV.pop("JAVA_TOOL_OPTIONS", None)
 ENV.pop("_JAVA_OPTIONS", None)
 ENV.pop("JDK_JAVA_OPTIONS", None)
 http = request.build_opener(request.ProxyHandler({}))
+
+
+@contextmanager
+def isolated_directory(prefix):
+    # Windows 受限进程无法重新打开 tempfile 的 0700 目录，继承构建目录的 ACL。
+    root = (JAVA / "target").resolve()
+    folder = root / (prefix + secrets.token_hex(16))
+    if folder.parent != root:
+        raise ValueError("invalid test directory")
+    if os.name == "nt":
+        folder.mkdir()
+    else:
+        folder.mkdir(mode=0o700)
+    try:
+        yield folder
+    finally:
+        if folder.resolve().parent == root:
+            shutil.rmtree(folder)
 
 
 def check(ok, label):
@@ -92,6 +115,177 @@ def mysqld_server(data, tmp):
             "--secure-file-priv=NULL",
         ])
     return server
+
+
+class WechatMock(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass  # 请求路径含测试令牌，不输出访问日志。
+
+    def do_POST(self):
+        mock = self.server
+        url = urlsplit(self.path)
+        body = self.rfile.read(int(self.headers["Content-Length"]))
+        status = 200
+        if url.path == "/cgi-bin/stable_token":
+            data = json.loads(body)
+            if (data.get("grant_type"), data.get("appid"), data.get("secret")) != mock.credentials:
+                mock.invalid = True
+            mock.tokens.append(secrets.token_urlsafe(24))
+            result = dict(access_token=mock.tokens[-1], expires_in=7200)
+        elif not mock.tokens or parse_qs(url.query).get("access_token") != mock.tokens[-1:]:
+            mock.invalid = True
+            result = dict(errcode=40001)
+        elif mock.errors:
+            status, code = mock.errors.pop(0)
+            if status == "timeout":
+                time.sleep(3)
+                return
+            result = dict(errcode=code)
+        elif url.path == "/wxa/msg_sec_check":
+            data = json.loads(body)
+            if data.get("openid") != mock.identity or data.get("version") != 2:
+                mock.invalid = True
+            content = data["content"]
+            mock.scenes.append(data["scene"])
+            suggest = "risky" if mock.risk in content else "review" if mock.review in content else "pass"
+            result = dict(errcode=0, result=dict(suggest=suggest))
+        elif url.path == "/wxa/img_sec_check":
+            header, _, media = body.partition(b"\r\n\r\n")
+            boundary = (self.headers.get_boundary() or "").encode()
+            suffix = b"\r\n--" + boundary + b"--\r\n"
+            if (self.headers.get_content_type() != "multipart/form-data" or b'name="media"' not in header
+                    or not media.endswith(suffix) or not header.startswith(b"--" + boundary)):
+                mock.invalid = True
+            image = media[:-len(suffix)]
+            mock.images.append((len(image), b"image/jpeg" in header and image.startswith(b"\xff\xd8")))
+            result = dict(errcode=87014 if mock.reject_image else 0)
+        else:
+            mock.invalid = True
+            result = dict(errcode=-1)
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(json.dumps(result).encode())
+
+
+def large_png():
+    def chunk(kind, data):
+        return len(data).to_bytes(4, "big") + kind + data + zlib.crc32(kind + data).to_bytes(4, "big")
+
+    side = (600).to_bytes(4, "big")
+    rows = (b"\x00" + bytes(1800)) * 600
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", side * 2 + b"\x08\x02\x00\x00\x00")
+            + chunk(b"IDAT", zlib.compress(rows, 0)) + chunk(b"IEND", b""))
+
+
+def verify_limits(api, item_id):
+    path = "/item/item/increaseViews/" + str(item_id)
+    for _ in range(2):
+        api("PUT", path)
+    limited = api("PUT", path, expected=429, code=429)
+    check(limited == {"code": 429, "msg": "请求过于频繁，请稍后再试"}, "HTTP 429 JSON at configured limit")
+    api("PUT", path, extra_headers={"X-Real-IP": "192.0.2.1"})
+    api("PUT", path, extra_headers={"X-Forwarded-For": "192.0.2.1, 192.0.2.2"})
+    proxy = {"X-Real-IP": "192.0.2.1", "X-Forwarded-For": "192.0.2.3"}
+    check(api("PUT", path, expected=429, code=429, extra_headers=proxy) == limited,
+          "loopback proxy header precedence and first address")
+    api("POST", "/login", {}, code=500)
+    api("POST", "/wx-login", {"code": ""}, code=500)
+    api("POST", "/register", {}, expected=429, code=429)
+    api("POST", "/login", {}, expected=429, code=429)
+    api("POST", "/ai/chat", {"question": ""})
+    api("POST", "/ai/chat", {"question": ""}, expected=429, code=429)
+    api("POST", "/file/upload", expected=401, code=401, extra_headers=proxy)
+    check(api("POST", "/system/user/profile/avatar", expected=429, code=429, extra_headers=proxy) == limited,
+          "independent authentication, AI, upload and views groups")
+
+
+def verify_security(tmp, mock, restart, api, sql, upload, sample, logs, peer, privileged):
+    mock.identity, mock.risk, mock.review = [secrets.token_hex(12) for _ in range(3)]
+    mock.tokens, mock.scenes, mock.images, mock.errors = [], [], [], []
+    mock.invalid = mock.reject_image = False
+    item_id, own = map(int, sql("SELECT item_id,user_id FROM item").split())
+    other = int(sql("SELECT user_id FROM user WHERE user_name='tester'"))
+    item = dict(type="lost", title="sample", description="test", categoryId=1, location="test", contact="sample")
+    sql(f"UPDATE user SET wx_openid='{mock.identity}' WHERE user_id={other}")
+    restart(True)
+    profile, publish, update = "/system/user/profile", "/item/item/insertItem", "/item/item/updateItem"
+    send = "/message/message/sendMessage"
+    message = dict(itemId=item_id, toUserId=own, content="hello")
+    blocked = "内容包含违规敏感信息，请修改后重试"
+    unavailable = "内容安全校验服务暂不可用，请稍后重试"
+    api("GET", "/getInfo", token=peer)
+    api("PUT", profile, dict(userName="operator", wxOpenId=mock.identity), privileged)
+    check(not mock.tokens, "password-only admin skips checks and cannot supply an identity")
+    api("POST", publish, dict(item, wxOpenId="ignored"), peer)
+    posted = int(sql(f"SELECT item_id FROM item WHERE user_id={other}"))
+    api("PUT", update, dict(itemId=posted, title="updated"), peer)
+    api("POST", send, message, peer)
+    name = secrets.token_hex(8)
+    api("PUT", profile, dict(nickName=name), peer)
+    check(mock.scenes == [3, 3, 2, 1] and len(mock.tokens) == 1 and not mock.invalid
+          and sql(f"SELECT user_name FROM user WHERE user_id={other}") == name
+          and sql("SELECT COUNT(*) FROM message") == "2", "WeChat scenes, cached token and approved writes")
+
+    def state():
+        return (sql("SELECT COUNT(*) FROM item"), sql("SELECT COUNT(*) FROM message"),
+                sql(f"SELECT title,description,location,contact FROM item WHERE item_id={posted}"),
+                sql(f"SELECT user_name,avatar FROM user WHERE user_id={other}"))
+
+    def rejected(method, path, body, expected=blocked):
+        result = api(method, path, body, peer, code=500)
+        if result.get("msg") != expected:
+            raise RuntimeError("unexpected rejection at " + path)
+
+    before = state()
+    for field in ("title", "description", "location", "contact"):
+        rejected("POST", publish, dict(item, **{field: mock.risk}))
+    rejected("PUT", update, dict(itemId=posted, title=mock.review))
+    rejected("POST", send, dict(message, content=mock.risk))
+    for key in ("nickName", "userName"):
+        rejected("PUT", profile, {key: mock.risk})
+    check(state() == before and mock.scenes[-8:] == [3, 3, 3, 3, 3, 2, 1, 1],
+          "risky and review rejected before item, message or profile changes")
+
+    endpoints = ("/file/upload", profile + "/avatar")
+    for endpoint in endpoints:
+        upload(endpoint, sample, peer)
+    original = large_png()
+    upload(endpoints[0], original, peer)
+    check(len(mock.images) == 3 and mock.images[0][0] == len(sample) and mock.images[-1][1]
+          and 0 < mock.images[-1][0] <= 950_000 < len(original)
+          and any(p.read_bytes() == original for p in (tmp / "file/upload").glob("*")),
+          "image checks, JPEG size limit and original file preservation")
+    mock.reject_image = True
+    before, files = state(), set((tmp / "file").rglob("*"))
+    for endpoint in endpoints:
+        upload(endpoint, sample, peer, "图片包含违规敏感信息，请更换后重试")
+    check(len(mock.images) == 5 and state() == before and set((tmp / "file").rglob("*")) == files,
+          "blocked images leave no upload or avatar change")
+    mock.errors = [(200, 40001)]
+    api("PUT", update, dict(itemId=posted, title="refreshed"), peer)
+    check(len(mock.tokens) == 2 and not mock.errors, "expired access token refreshed once")
+    mock.errors = [(503, -1)]
+    api("PUT", update, dict(itemId=posted, title="available"), peer)
+    check(not mock.errors and sql(f"SELECT title FROM item WHERE item_id={posted}") == "available",
+          "fail-open on upstream HTTP error")
+    restart(False)
+    verify_limits(api, item_id)
+    before = state()
+    mock.errors = [(200, 42001), (200, 42001)]
+    rejected("POST", publish, item, unavailable)
+    mock.errors = [(200, 87014)]
+    rejected("POST", send, message)
+    mock.errors = [(503, -1)]
+    upload(endpoints[0], sample, peer, unavailable)
+    mock.errors = [("timeout", -1)]
+    started = time.monotonic()
+    rejected("POST", send, message, unavailable)
+    check(not mock.errors and time.monotonic() - started < 3, "strict timeout enforced before upstream returns")
+    check(not mock.errors and not mock.invalid and state() == before and set((tmp / "file").rglob("*")) == files,
+          "strict mode, bounded retries and legacy text rejection")
+    check(not any(x.encode() in logs for x in [*mock.tokens, mock.identity, mock.risk, mock.review,
+                                              mock.credentials[-1], peer]), "WeChat log redaction")
 
 
 def verify(tmp):
@@ -168,8 +362,8 @@ def verify(tmp):
         check(wait_for(app, web_port), "Spring Boot loads root .env from module and honors system port")
         base = "http://127.0.0.1:" + str(web_port)
 
-        def api(method, path, body=None, token=None, expected=200, code=200):
-            headers = {"Content-Type": "application/json"}
+        def api(method, path, body=None, token=None, expected=200, code=200, extra_headers=None):
+            headers = {"Content-Type": "application/json", **(extra_headers or {})}
             if token:
                 headers["Authorization"] = "Bearer " + token
             payload = None if body is None else json.dumps(body).encode()
@@ -181,7 +375,10 @@ def verify(tmp):
             raw = response.read()
             if response.status != expected:
                 raise RuntimeError(method + " " + path + " HTTP " + str(response.status))
-            if path == "/ai/chat":
+            if expected == 429 and (response.headers.get_content_type() != "application/json"
+                                    or response.headers.get_content_charset() != "utf-8"):
+                raise RuntimeError("unexpected rate limit response type")
+            if path == "/ai/chat" and expected == 200:
                 return raw
             data = json.loads(raw) if raw else {}
             if code is not None and data.get("code") != code:
@@ -247,14 +444,23 @@ def verify(tmp):
         api("POST", "/message/message/sendMessage", dict(itemId=int(item_id), toUserId=own, content="sample"), peer)
         api("GET", "/message/message/selectConversation?itemId=" + item_id + "&peerUserId=" + str(other), token=token)
         print("PASS item ownership and conversation checks", flush=True)
-        boundary = secrets.token_hex(16)
         sample = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=")
-        multipart = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="sample.png"\r\n'
-                     'Content-Type: image/png\r\n\r\n').encode() + sample + f"\r\n--{boundary}--\r\n".encode()
-        for endpoint in ("/file/upload", "/system/user/profile/avatar"):
+
+        def upload(endpoint, image, token, rejection=None):
+            boundary = secrets.token_hex(16)
+            multipart = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="sample.png"\r\n'
+                         'Content-Type: image/png\r\n\r\n').encode() + image + f"\r\n--{boundary}--\r\n".encode()
             req = request.Request(base + endpoint, data=multipart, headers={
                 "Content-Type": "multipart/form-data; boundary=" + boundary, "Authorization": "Bearer " + token})
-            uploaded = json.load(http.open(req, timeout=10))
+            result = json.load(http.open(req, timeout=15))
+            if rejection is None and result.get("code") != 200:
+                raise RuntimeError("unexpected upload rejection")
+            if rejection is not None and (result.get("code") != 500 or result.get("msg") != rejection):
+                raise RuntimeError("unexpected upload result")
+            return result
+
+        for endpoint in ("/file/upload", "/system/user/profile/avatar"):
+            uploaded = upload(endpoint, sample, token)
             location = uploaded["data"]["url"] if endpoint == "/file/upload" else uploaded["imgUrl"]
             check(location.startswith("/profile/") and http.open(base + location, timeout=10).read() == sample,
                   "upload and read " + endpoint)
@@ -271,6 +477,28 @@ def verify(tmp):
                        stdout=sp.PIPE, stderr=sp.STDOUT)
         threading.Thread(target=collect, args=(app.stdout,), daemon=True).start()
         check(wait_for(app, web_port) and bool(sign_in(login, new)), "environment-only root startup and persistent login")
+
+        with ThreadingHTTPServer(("127.0.0.1", 0), WechatMock) as mock:
+            mock.credentials = ("client_credential", settings["WX_APPID"], settings["WX_SECRET"])
+
+            def restart(fail_open):
+                nonlocal app
+                stop(app)
+                config = dict(settings, WX_SECURITY_CHECK_ENABLED="true", WX_SECURITY_FAIL_OPEN=str(fail_open).lower())
+                if not fail_open:
+                    config.update(RATE_LIMIT_VIEWS_PER_MIN="2", RATE_LIMIT_AUTH_PER_MIN="2",
+                                  RATE_LIMIT_UPLOAD_PER_MIN="1", RATE_LIMIT_AI_PER_MIN="1", WX_SECURITY_TIMEOUT_MS="1500")
+                (tmp / ".env").write_text("\n".join(k + "=" + v for k, v in config.items()), encoding="utf-8")
+                local = dict(app_env, WX_SECURITY_API_BASE="http://127.0.0.1:" + str(mock.server_port))
+                app = sp.Popen(APP, cwd=tmp, env=local, stdout=sp.PIPE, stderr=sp.STDOUT)
+                threading.Thread(target=collect, args=(app.stdout,), daemon=True).start()
+                check(wait_for(app, web_port), "isolated WeChat startup, fail-open=" + str(fail_open))
+
+            threading.Thread(target=mock.serve_forever, daemon=True).start()
+            try:
+                verify_security(tmp, mock, restart, api, sql, upload, sample, logs, peer, privileged)
+            finally:
+                mock.shutdown()
     except Exception:
         print("Exception types only", sorted(set(x.decode() for x in re.findall(rb"\b[A-Za-z]+Exception\b", logs))))
         raise
@@ -290,5 +518,5 @@ def verify(tmp):
 
 
 if __name__ == "__main__":
-    with tempfile.TemporaryDirectory(prefix=".verify-db-", dir=ROOT) as folder:
-        verify(Path(folder))
+    with isolated_directory("verify-db-") as folder:
+        verify(folder)

@@ -7,6 +7,7 @@ import com.fast.message.service.IMessageService;
 import com.fast.system.controller.BaseController;
 import com.fast.system.domain.AjaxResult;
 import com.fast.system.domain.TableDataInfo;
+import com.fast.system.service.WxContentSecurityService;
 import com.fast.system.utils.SecurityUtils;
 import jakarta.annotation.Resource;
 import com.fast.item.mapper.ItemMapper;
@@ -29,6 +30,8 @@ public class MessageController extends BaseController {
     private MessageMapper messageMapper;
     @Resource
     private ItemMapper itemMapper;
+    @Resource
+    private WxContentSecurityService contentSecurity;
 
     /**
      * 查询消息列表
@@ -123,6 +126,7 @@ public class MessageController extends BaseController {
         if (!item.getUserId().equals(userId) && !item.getUserId().equals(message.getToUserId())) {
             throw new AccessDeniedException("会话必须包含发布人");
         }
+        contentSecurity.checkText(SecurityUtils.getLoginUser().getWxOpenId(), 2, message.getContent());
         message.setMessageId(null);
         message.setFromUserId(userId);
         return toAjax(messageService.sendMessage(message));

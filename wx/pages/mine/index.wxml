@@ -25,6 +25,10 @@
       >
         {{loginLoading ? '正在登录...' : '微信一键登录'}}
       </button>
+
+      <view class="login-privacy-row" bindtap="onOpenPrivacyContract">
+        <text class="login-privacy-text">查看《用户隐私保护指引》</text>
+      </view>
     </view>
   </view>
 
@@ -186,6 +190,11 @@
 
     <!-- 操作区 -->
     <view class="pf-actions">
+      <view class="pf-compliance-row">
+        <text class="pf-compliance-link" bindtap="onOpenPrivacyContract">隐私保护指引</text>
+        <text class="pf-compliance-sep">|</text>
+        <button class="pf-compliance-btn" open-type="feedback">意见反馈</button>
+      </view>
       <button class="pf-act-btn pf-act-logout" bindtap="handleLogout">
         <text>退出登录</text>
       </button>
@@ -245,5 +254,7 @@
     bind:close="onCloseEmailVerify"
     bind:verified="onEmailVerified"
   />
+
+  <privacy-popup />
 
 </view>

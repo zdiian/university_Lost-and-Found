@@ -6,7 +6,6 @@ import secrets
 import socketserver
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 from email import policy
@@ -16,7 +15,7 @@ from urllib import request, error
 
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "scripts"))
-from verify import APP, DB, ENV, JAVA, check, http, mysqld_server, port, run, stop, wait_for
+from verify import APP, DB, ENV, check, http, isolated_directory, mysqld_server, port, run, stop, wait_for
 
 
 class Smtp(socketserver.StreamRequestHandler):
@@ -362,7 +361,7 @@ if __name__ == "__main__":
         smtp.greeting_delay = 0
         threading.Thread(target=smtp.serve_forever, daemon=True).start()
         try:
-            with tempfile.TemporaryDirectory(prefix="mail-test-", dir=JAVA / "target") as folder:
-                verify(Path(folder), smtp)
+            with isolated_directory("mail-test-") as folder:
+                verify(folder, smtp)
         finally:
             smtp.shutdown()

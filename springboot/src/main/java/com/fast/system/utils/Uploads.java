@@ -19,10 +19,19 @@ public final class Uploads {
 
     private Uploads() {}
 
+    private static String extension(MultipartFile file) {
+        String original = file.getOriginalFilename();
+        return original == null ? "" : original.substring(original.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
+    }
+
+    public static boolean isImage(MultipartFile file) {
+        return IMAGES.contains(extension(file)) || (file.getContentType() != null
+                && file.getContentType().toLowerCase(Locale.ROOT).startsWith("image/"));
+    }
+
     public static String save(MultipartFile file, boolean avatar) throws IOException {
         if (file.isEmpty()) throw new BusinessException("请选择非空文件");
-        String original = file.getOriginalFilename();
-        String ext = original == null ? "" : original.substring(original.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
+        String ext = extension(file);
         // 小程序临时头像有时没有原文件后缀。
         if (avatar && !IMAGES.contains(ext)) {
             ext = switch (String.valueOf(file.getContentType())) {

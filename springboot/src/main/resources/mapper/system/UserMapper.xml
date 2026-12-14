@@ -20,6 +20,7 @@
         <id property="userId" column="user_id"/>
         <!-- result : 普通字段映射每个<result>标签中的字段 -->
         <result property="userName" column="user_name"/>
+        <result property="wxOpenId" column="wx_openid"/>
         <result property="sex" column="sex"/>
         <result property="avatar" column="avatar"/>
         <result property="createTime" column="create_time"/>
@@ -29,7 +30,7 @@
 
     <!-- 通过用户ID查询用户信息 -->
     <select id="selectUserByUserId" resultMap="UserResult" parameterType="Long">
-        select u.user_id, u.user_name, u.sex, u.avatar, u.create_time,
+        select u.user_id, u.user_name, u.sex, u.avatar, u.create_time, u.wx_openid,
                u.role_id,
                r.role_name
         from user u

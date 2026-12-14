@@ -1,0 +1,19 @@
+<view wx:if="{{visible}}" class="pp-mask">
+  <view class="pp-dialog">
+    <view class="pp-title">用户隐私保护提示</view>
+    <view class="pp-desc">
+      在你使用上传图片、设置头像昵称、复制联系方式等功能前，请仔细阅读
+      <text class="pp-link" bindtap="onOpenContract">{{contractName}}</text>。
+      点击「同意并继续」即表示你理解并同意相关隐私说明。
+    </view>
+    <view class="pp-actions">
+      <button class="pp-btn pp-btn-cancel" bindtap="onDisagree">暂不同意</button>
+      <button
+        id="privacy-agree-btn"
+        class="pp-btn pp-btn-agree"
+        open-type="agreePrivacyAuthorization"
+        bindagreeprivacyauthorization="onAgree"
+      >同意并继续</button>
+    </view>
+  </view>
+</view>

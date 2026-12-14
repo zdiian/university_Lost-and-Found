@@ -6,7 +6,9 @@ import com.fast.content.domain.Category;
 import com.fast.content.mapper.CategoryMapper;
 import com.fast.item.domain.Item;
 import com.fast.item.mapper.ItemMapper;
+import com.fast.item.service.IItemService;
 import com.fast.system.domain.LoginUser;
+import com.fast.system.exception.BusinessException;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 
@@ -30,14 +32,16 @@ import java.util.Map;
 public class AiTools {
 
     private final ItemMapper itemMapper;
+    private final IItemService itemService;
     private final CategoryMapper categoryMapper;
     //当前登录用户(未登录为null, 需要登录的工具会拦下来)
     private final LoginUser loginUser;
     //本次对话中工具命中/新发布的物品, 流结束后取出来当卡片返回给小程序
     private final List<Item> matchedItems = new ArrayList<>();
 
-    public AiTools(ItemMapper itemMapper, CategoryMapper categoryMapper, LoginUser loginUser) {
+    public AiTools(ItemMapper itemMapper, CategoryMapper categoryMapper, LoginUser loginUser, IItemService itemService) {
         this.itemMapper = itemMapper;
+        this.itemService = itemService;
         this.categoryMapper = categoryMapper;
         this.loginUser = loginUser;
     }
@@ -138,17 +142,16 @@ public class AiTools {
         item.setLocation(location);
         item.setContact(contact);
         item.setUrgent(0);
-        //AI代发布拿不到ThreadLocal里的登录态, 直接用创建工具箱时存的用户
-        item.setUserId(loginUser.getUserId());
-        item.setStatus("open");
-        item.setViews(0);
-        item.setCreateTime(new Date());
         try {
             item.setHappenTime(new SimpleDateFormat("yyyy-MM-dd").parse(happenTime));
         } catch (Exception e) {
             item.setHappenTime(new Date());
         }
-        itemMapper.insert(item);
+        try {
+            if (itemService.insertItem(item, loginUser) == 0) return "发布失败，请稍后重试";
+        } catch (BusinessException rejected) {
+            return rejected.getMessage();
+        }
         //新发布的也记进卡片列表, 用户能直接点进详情看
         matchedItems.add(item);
         return "发布成功, 信息ID为" + item.getItemId() + ", 已经可以在平台里被其他同学看到了";

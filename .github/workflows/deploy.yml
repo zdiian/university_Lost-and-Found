@@ -1,0 +1,159 @@
+name: Deploy to Aliyun
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: '部署范围'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - backend
+          - frontend
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-aliyun
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    name: 云端构建并发布到阿里云（2C2G 零本地编译）
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate required secrets
+        env:
+          ALIYUN_HOST: ${{ secrets.ALIYUN_HOST }}
+          ALIYUN_USER: ${{ secrets.ALIYUN_USER }}
+          ALIYUN_SSH_KEY: ${{ secrets.ALIYUN_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          for name in ALIYUN_HOST ALIYUN_USER ALIYUN_SSH_KEY; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::缺少 GitHub Secret: $name，请先在仓库 Settings -> Secrets and variables -> Actions 中配置。"
+              exit 1
+            fi
+          done
+
+      - name: Setup Java 21
+        if: inputs.target == 'all' || inputs.target == 'backend'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: springboot/pom.xml
+
+      - name: Package Spring Boot executable JAR
+        if: inputs.target == 'all' || inputs.target == 'backend'
+        run: |
+          set -euo pipefail
+          mvn -B -f springboot/pom.xml package -DskipTests
+          ls -lh springboot/target/springboot-*.jar
+
+      - name: Setup Node.js 22
+        if: inputs.target == 'all' || inputs.target == 'frontend'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: vue/package-lock.json
+
+      - name: Build Vue admin dist
+        if: inputs.target == 'all' || inputs.target == 'frontend'
+        run: |
+          set -euo pipefail
+          npm --prefix vue ci
+          npm --prefix vue run build
+          tar -czf vue-dist.tar.gz -C vue/dist .
+          ls -lh vue-dist.tar.gz
+
+      - name: Prepare SSH key
+        env:
+          ALIYUN_SSH_KEY: ${{ secrets.ALIYUN_SSH_KEY }}
+          ALIYUN_HOST: ${{ secrets.ALIYUN_HOST }}
+          ALIYUN_PORT: ${{ secrets.ALIYUN_PORT }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$ALIYUN_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          PORT="${ALIYUN_PORT:-22}"
+          ssh-keyscan -p "$PORT" -H "$ALIYUN_HOST" >> ~/.ssh/known_hosts
+
+      - name: Upload artifacts to Aliyun
+        env:
+          ALIYUN_HOST: ${{ secrets.ALIYUN_HOST }}
+          ALIYUN_USER: ${{ secrets.ALIYUN_USER }}
+          ALIYUN_PORT: ${{ secrets.ALIYUN_PORT }}
+          DEPLOY_TARGET: ${{ inputs.target }}
+        run: |
+          set -euo pipefail
+          PORT="${ALIYUN_PORT:-22}"
+          SSH_OPTS="-i ~/.ssh/deploy_key -p $PORT -o StrictHostKeyChecking=yes"
+          ssh $SSH_OPTS "$ALIYUN_USER@$ALIYUN_HOST" "mkdir -p /tmp/lf-deploy"
+          if [ "$DEPLOY_TARGET" = "all" ] || [ "$DEPLOY_TARGET" = "backend" ]; then
+            JAR_FILE="$(ls springboot/target/springboot-*.jar | grep -v '\.original$' | head -n 1)"
+            scp -i ~/.ssh/deploy_key -P "$PORT" -o StrictHostKeyChecking=yes "$JAR_FILE" "$ALIYUN_USER@$ALIYUN_HOST:/tmp/lf-deploy/app.jar"
+          fi
+          if [ "$DEPLOY_TARGET" = "all" ] || [ "$DEPLOY_TARGET" = "frontend" ]; then
+            scp -i ~/.ssh/deploy_key -P "$PORT" -o StrictHostKeyChecking=yes vue-dist.tar.gz "$ALIYUN_USER@$ALIYUN_HOST:/tmp/lf-deploy/vue-dist.tar.gz"
+          fi
+
+      - name: Apply release and run health check
+        env:
+          ALIYUN_HOST: ${{ secrets.ALIYUN_HOST }}
+          ALIYUN_USER: ${{ secrets.ALIYUN_USER }}
+          ALIYUN_PORT: ${{ secrets.ALIYUN_PORT }}
+          DEPLOY_TARGET: ${{ inputs.target }}
+        run: |
+          set -euo pipefail
+          PORT="${ALIYUN_PORT:-22}"
+          SSH_OPTS="-i ~/.ssh/deploy_key -p $PORT -o StrictHostKeyChecking=yes"
+          ssh $SSH_OPTS "$ALIYUN_USER@$ALIYUN_HOST" "DEPLOY_TARGET='$DEPLOY_TARGET' bash -s" <<'REMOTE'
+          set -euo pipefail
+
+          if [ "$DEPLOY_TARGET" = "all" ] || [ "$DEPLOY_TARGET" = "backend" ]; then
+            if [ -f /opt/lost-and-found/app.jar ]; then
+              sudo cp /opt/lost-and-found/app.jar /opt/lost-and-found/app.jar.bak
+            fi
+            sudo mv /tmp/lf-deploy/app.jar /opt/lost-and-found/app.jar
+            sudo chmod 644 /opt/lost-and-found/app.jar
+            sudo systemctl daemon-reload
+            sudo systemctl restart lost-and-found.service
+          fi
+
+          if [ "$DEPLOY_TARGET" = "all" ] || [ "$DEPLOY_TARGET" = "frontend" ]; then
+            sudo mkdir -p /opt/lost-and-found/web.new
+            sudo rm -rf /opt/lost-and-found/web.new/*
+            sudo tar -xzf /tmp/lf-deploy/vue-dist.tar.gz -C /opt/lost-and-found/web.new
+            sudo rm -f /tmp/lf-deploy/vue-dist.tar.gz
+            if [ -d /opt/lost-and-found/web ]; then
+              sudo rm -rf /opt/lost-and-found/web.bak
+              sudo mv /opt/lost-and-found/web /opt/lost-and-found/web.bak
+            fi
+            sudo mv /opt/lost-and-found/web.new /opt/lost-and-found/web
+          fi
+
+          if [ "$DEPLOY_TARGET" = "all" ] || [ "$DEPLOY_TARGET" = "backend" ]; then
+            for i in $(seq 1 30); do
+              if curl -fsS http://127.0.0.1:8080/content/category/selectCategoryAll | grep -q '"code":200'; then
+                echo "Backend health check passed!"
+                exit 0
+              fi
+              sleep 2
+            done
+            echo "Backend health check failed! Recent logs:"
+            sudo journalctl -u lost-and-found.service -n 50 --no-pager
+            exit 1
+          fi
+          REMOTE
