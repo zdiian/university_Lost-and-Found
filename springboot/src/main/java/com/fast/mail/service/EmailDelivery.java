@@ -11,6 +11,7 @@ import java.util.Properties;
 
 @Component
 public class EmailDelivery {
+    private static final String SMTP_TIMEOUT_MILLIS = "30000";
     private final JavaMailSenderImpl sender = new JavaMailSenderImpl();
     private final String from;
     private final boolean enabled;
@@ -32,7 +33,7 @@ public class EmailDelivery {
         sender.setDefaultEncoding(StandardCharsets.UTF_8.name());
         Properties props = sender.getJavaMailProperties();
         for (String timeout : new String[]{"connectiontimeout", "timeout", "writetimeout"}) {
-            props.setProperty("mail.smtp." + timeout, "5000");
+            props.setProperty("mail.smtp." + timeout, SMTP_TIMEOUT_MILLIS);
         }
         if (!local) {
             String username = env.getRequiredProperty("MAIL_USERNAME");

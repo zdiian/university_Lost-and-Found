@@ -171,6 +171,8 @@ V003 保留原绑定、帖子和排队记录，给每个 V002 地址分配编号
 | `MAIL_USERNAME`、`MAIL_PASSWORD` | SMTP 登录名和服务商提供的凭据，仅本地模拟模式可省略 |
 | `MAIL_FROM` | 服务商允许使用的发件邮箱 |
 
+SMTP 连接、读取和写入的超时上限各为 30 秒。验证码请求同步等待邮件服务器受理，整次请求可能超过 30 秒。私聊提醒由后台队列投递。
+
 按 README 编译并生成 `springboot/target/classpath.txt` 后，从仓库根目录运行 `python -B springboot/src/test/python/verify_email.py`。脚本在临时目录创建独立数据库、随机测试身份和仅监听回环地址的 SMTP 接收器，不读取业务库或真实邮件配置。测试通过调整隔离库任务时间加速调度，未验证真实服务商投递。
 
 ## 旧库变更顺序

@@ -23,6 +23,8 @@ from verify import APP, DB, ENV, JAVA, check, http, port, run, stop, wait_for
 class Smtp(socketserver.StreamRequestHandler):
     def handle(self):
         self.connection.settimeout(8)
+        if self.server.greeting_delay:
+            time.sleep(self.server.greeting_delay)
         self.wfile.write(b"220 localhost\r\n")
         for line in self.rfile:
             cmd = line.split()[0].upper()
@@ -83,7 +85,15 @@ def exercise(api, sql, smtp, logs, restart):
     api("POST", profile + "/code", dict(email="a@example.invalid\r\nBcc: b@example.invalid"), owner, code=500)
     api("POST", publish, dict(item, emailNotify=True), owner, code=500)
     check(not smtp.received and sql("SELECT COUNT(*) FROM item") == "0", "invalid email and unverified publish rollback")
-    otp = issue(owner, mailbox)
+    # 模拟邮件服务器慢于原有的 5 秒读取上限，仅延迟第一次发码。
+    smtp.greeting_delay = 6
+    started = time.monotonic()
+    try:
+        otp = issue(owner, mailbox)
+        check(time.monotonic() - started >= smtp.greeting_delay and len(smtp.received) == 1,
+              "slow SMTP greeting beyond five seconds delivers one code")
+    finally:
+        smtp.greeting_delay = 0
     verification = dict(email=mailbox, code=otp, userId=other)
     api("POST", profile + "/code", dict(email=mailbox), owner, code=500)
     api("POST", profile + "/code", dict(email=mailbox), peer, code=500)
@@ -349,6 +359,7 @@ if __name__ == "__main__":
     with socketserver.ThreadingTCPServer(("127.0.0.1", 0), Smtp) as smtp:
         smtp.received = []
         smtp.reject = False
+        smtp.greeting_delay = 0
         threading.Thread(target=smtp.serve_forever, daemon=True).start()
         try:
             with tempfile.TemporaryDirectory(prefix="mail-test-", dir=JAVA / "target") as folder:
