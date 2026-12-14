@@ -1,0 +1,225 @@
+/* 通知邮箱验证弹窗 — 淡色极简风 */
+
+.evm-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.evm-sheet {
+  width: 100%;
+  background: #ffffff;
+  border-radius: 28rpx 28rpx 0 0;
+  padding: 36rpx 32rpx calc(36rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+
+.evm-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24rpx;
+}
+
+.evm-title {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #333333;
+}
+
+.evm-close {
+  position: relative;
+  width: 52rpx;
+  height: 52rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.evm-close-x1,
+.evm-close-x2 {
+  position: absolute;
+  width: 28rpx;
+  height: 3rpx;
+  border-radius: 2rpx;
+  background: #999999;
+}
+
+.evm-close-x1 {
+  transform: rotate(45deg);
+}
+
+.evm-close-x2 {
+  transform: rotate(-45deg);
+}
+
+.evm-notice {
+  margin-bottom: 24rpx;
+  padding: 18rpx 22rpx;
+  background: #fff9ec;
+  border: 1rpx solid #fae2b4;
+  border-radius: 14rpx;
+}
+
+.evm-notice-text {
+  font-size: 24rpx;
+  color: #b7791f;
+  line-height: 1.55;
+}
+
+.evm-field {
+  margin-bottom: 24rpx;
+}
+
+.evm-label {
+  display: block;
+  margin-bottom: 12rpx;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #333333;
+}
+
+.evm-input {
+  width: 100%;
+  height: 84rpx;
+  padding: 0 24rpx;
+  background: #f5f5f5;
+  border-radius: 14rpx;
+  font-size: 28rpx;
+  color: #333333;
+  box-sizing: border-box;
+}
+
+.evm-ph {
+  color: #bfbfbf;
+  font-size: 26rpx;
+}
+
+.evm-code-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.evm-code-input {
+  flex: 1;
+}
+
+.evm-send-btn {
+  flex-shrink: 0;
+  width: 216rpx;
+  height: 84rpx;
+  padding: 0 16rpx;
+  margin: 0;
+  border: 1rpx solid #4a90d9;
+  border-radius: 14rpx;
+  background: #ecf3fb;
+  color: #4a90d9;
+  font-size: 25rpx;
+  font-weight: 600;
+  line-height: 82rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.evm-send-btn::after {
+  border: none;
+}
+
+.evm-send-btn-disabled {
+  border-color: #e5e5e5;
+  background: #f5f5f5;
+  color: #999999;
+}
+
+.evm-hint {
+  display: block;
+  margin-top: 10rpx;
+  font-size: 22rpx;
+  color: #4a90d9;
+}
+
+.evm-check-row {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  margin-bottom: 16rpx;
+  padding: 8rpx 0;
+}
+
+.evm-checkbox {
+  width: 34rpx;
+  height: 34rpx;
+  border-radius: 8rpx;
+  border: 2rpx solid #cccccc;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.evm-checkbox-on {
+  border-color: #4a90d9;
+  background: #4a90d9;
+}
+
+.evm-check-mark {
+  width: 16rpx;
+  height: 9rpx;
+  border-left: 3rpx solid #ffffff;
+  border-bottom: 3rpx solid #ffffff;
+  transform: rotate(-45deg) translateY(-2rpx);
+}
+
+.evm-check-text {
+  font-size: 25rpx;
+  color: #555555;
+}
+
+.evm-privacy {
+  display: block;
+  margin-bottom: 28rpx;
+  font-size: 22rpx;
+  color: #999999;
+}
+
+.evm-actions {
+  display: flex;
+  gap: 20rpx;
+}
+
+.evm-btn {
+  flex: 1;
+  height: 88rpx;
+  margin: 0;
+  border-radius: 44rpx;
+  font-size: 28rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.evm-btn::after {
+  border: none;
+}
+
+.evm-btn-cancel {
+  background: #f5f5f5;
+  color: #666666;
+}
+
+.evm-btn-confirm {
+  background: #4a90d9;
+  color: #ffffff;
+}
+
+.evm-btn-confirm[disabled] {
+  opacity: 0.6;
+}

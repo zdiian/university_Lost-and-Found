@@ -1,3 +1,6 @@
 {
-  "navigationBarTitleText": "发布信息"
+  "navigationBarTitleText": "发布信息",
+  "usingComponents": {
+    "email-verify-modal": "/components/email-verify-modal/index"
+  }
 }

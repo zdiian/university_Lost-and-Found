@@ -5,9 +5,11 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fast.item.domain.Item;
 import com.fast.item.mapper.ItemMapper;
 import com.fast.item.service.IItemService;
+import com.fast.mail.service.EmailPreferences;
 import com.fast.system.utils.SecurityUtils;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Arrays;
 
@@ -18,6 +20,8 @@ import java.util.Arrays;
 public class ItemServiceImpl implements IItemService {
     @Resource
     private ItemMapper itemMapper;
+    @Resource
+    private EmailPreferences emailPreferences;
 
     /**
      * 分页查询物品列表
@@ -37,6 +41,7 @@ public class ItemServiceImpl implements IItemService {
      * @return 是否新增成功
      */
     @Override
+    @Transactional
     public int insertItem(Item item) {
         //发布人不信前端传的, 直接取当前登录用户, 防止冒充别人发布
         item.setItemId(null);
@@ -45,7 +50,11 @@ public class ItemServiceImpl implements IItemService {
         //新发布的信息默认是"进行中", 浏览量从0开始
         item.setStatus("open");
         item.setViews(0);
-        return itemMapper.insert(item);
+        int rows = itemMapper.insert(item);
+        if (rows > 0 && Boolean.TRUE.equals(item.getEmailNotify())) {
+            emailPreferences.setSubscription(item.getItemId(), true, item.getNotifyEmailId());
+        }
+        return rows;
     }
 
     /**

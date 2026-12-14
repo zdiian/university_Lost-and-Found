@@ -8,8 +8,8 @@ const { get, post } = require('../utils/api')
  * 每个"物品+对方"组合返回最新一条留言，附带未读数
  * @returns {Promise}
  */
-function selectMyConversationList() {
-  return get('/message/message/selectMyConversationList')
+function selectMyConversationList(options = {}) {
+  return get('/message/message/selectMyConversationList', {}, options)
 }
 
 /**

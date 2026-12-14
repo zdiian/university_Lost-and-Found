@@ -16,6 +16,8 @@ import java.util.Map;
 
 /** 只加载当前项目的后端配置。系统环境和 JVM 属性优先，客户端不读取此文件。 */
 public final class LocalEnvironment implements EnvironmentPostProcessor {
+    private static final List<String> OPTIONAL = List.of("MAIL_ENABLED", "MAIL_HOST", "MAIL_PORT",
+            "MAIL_SECURITY", "MAIL_USERNAME", "MAIL_PASSWORD", "MAIL_FROM");
     private static final List<String> REQUIRED = List.of(
             "DB_HOST", "DB_PORT", "DB_NAME", "DB_USERNAME", "DB_PASSWORD", "DB_PARAMS",
             "JWT_SECRET", "DEEPSEEK_API_KEY", "WX_APPID", "WX_SECRET", "FILE_UPLOAD_PATH", "SERVER_PORT");
@@ -36,7 +38,9 @@ public final class LocalEnvironment implements EnvironmentPostProcessor {
                     int sep = entry.indexOf('=');
                     if (sep < 1) throw new IllegalStateException(".env 格式错误，请使用 KEY=value");
                     String key = entry.substring(0, sep).trim();
-                    if (REQUIRED.contains(key)) values.put(key, entry.substring(sep + 1));
+                    if (REQUIRED.contains(key) || OPTIONAL.contains(key)) {
+                        values.put(key, entry.substring(sep + 1));
+                    }
                 }
             } catch (IOException e) {
                 throw new IllegalStateException("无法读取项目根目录 .env，请检查编码与权限");

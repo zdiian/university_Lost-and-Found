@@ -25,6 +25,18 @@
 
 ## Git 与交付
 
-以 `main` 为稳定分支。需求、修复和文档建议分别使用 `feat/<主题>`、`fix/<主题>`、`docs/<主题>`。按 Conventional Commits 组织提交，例如 `fix(auth): 阻止普通用户修改他人资料`。每次提交聚焦一个目的，先检查忽略规则和暂存差异。不要强推、重写历史、擅自提交、上传或替换远端内容。
+完整分支、提交、合并与云服务器发布流程见 `docs/GIT_WORKFLOW.md`。
+
+以 `main` 为稳定分支，**禁止直接在 `main` 上开发或提交**。需求、修复和文档必须从 `main` 切出短期分支 `feat/<主题>`、`fix/<主题>`、`docs/<主题>`、`chore/<主题>`（同一需求的前后端双 AI 共用同一功能分支并遵守目录写隔离）。开工前先检查当前分支，若停留在 `main` 应先提醒用户切分支；完工后输出敏感文件自检结果、Conventional Commits 建议（例如 `fix(auth): 阻止普通用户修改他人资料`）及上线注意事项（新增 `.env` 变量、SQL 迁移）。每次提交聚焦一个目的，先检查忽略规则和暂存差异。不要强推、重写历史、擅自提交、合并、上传或替换远端内容。
 
 按 README 的验证命令运行 Java 编译、隔离测试、Vue 构建和小程序静态检查。从只含可提交文件的新目录验证启动。涉及微信或 AI 的改动要注明哪些仅做了本地测试。AI 助手必须如实报告未执行的验证和残余风险，遇到必须由用户决定的破坏性操作先停止。
+
+## 双 AI 并行协作与进度同步（Orca）
+
+当 Antigravity（Gemini，前端）与 Codex（后端）在 Orca 中并行开发本项目时，双方通过硬盘上的共享文档互读进度、严格写隔离，避免并发冲突：
+
+- **前端 AI（Antigravity）**：只修改 `vue/`（及明确授权时的 `wx/`）与 `docs/sync/FRONTEND_STATUS.md`，不得直接修改 `springboot/`、`database/`、`docs/API.md` 或 `docs/sync/BACKEND_STATUS.md`。
+- **后端 AI（Codex）**：只修改 `springboot/`、`database/`、`docs/API.md`、`docs/DATABASE.md` 与 `docs/sync/BACKEND_STATUS.md`，不得直接修改 `vue/` 或 `docs/sync/FRONTEND_STATUS.md`。
+- **动工前先互读**：每轮开始任务前，前端先读 `docs/sync/BACKEND_STATUS.md` 和 `docs/API.md`；后端先读 `docs/sync/FRONTEND_STATUS.md`，优先响应对方在「需配合」栏目留下的诉求。
+- **完工后必同步**：每完成一轮任务，必须更新自己负责的状态文件（记录更新时间、改了哪些文件、已完成项、验证结果，以及需要另一方配合的接口或联调事项）。
+

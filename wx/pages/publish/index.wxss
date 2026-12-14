@@ -354,3 +354,183 @@
   font-size: 22rpx;
   color: var(--color-text-placeholder);
 }
+
+/* ============================================
+   联系方式 — 动态邮箱识别与接收地址选择
+   ============================================ */
+.email-notify-box {
+  margin-top: 22rpx;
+  padding: 22rpx 24rpx;
+  background: #f8fafc;
+  border: 1rpx solid #e4edf7;
+  border-radius: var(--radius-md);
+}
+
+.email-detected-row {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  margin-bottom: 18rpx;
+}
+
+.email-detected-icon {
+  width: 30rpx;
+  height: 30rpx;
+  border-radius: 50%;
+  background: #e6f7ee;
+  color: #389e0d;
+  font-size: 20rpx;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.email-detected-text {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #389e0d;
+}
+
+.email-check-row {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  padding: 4rpx 0;
+}
+
+.email-checkbox {
+  width: 36rpx;
+  height: 36rpx;
+  border-radius: 8rpx;
+  border: 2rpx solid #c8d3e0;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.email-checkbox-on {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+}
+
+.email-check-mark {
+  width: 16rpx;
+  height: 9rpx;
+  border-left: 3rpx solid #ffffff;
+  border-bottom: 3rpx solid #ffffff;
+  transform: rotate(-45deg) translateY(-2rpx);
+}
+
+.email-check-label {
+  font-size: 27rpx;
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+
+.email-recipient-wrap {
+  margin-top: 18rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+}
+
+.email-recipient-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  min-height: 76rpx;
+  padding: 12rpx 20rpx;
+  background: #ffffff;
+  border: 1rpx solid #d9e6f5;
+  border-radius: 12rpx;
+  box-sizing: border-box;
+}
+
+.email-recipient-prefix {
+  flex-shrink: 0;
+  font-size: 24rpx;
+  color: var(--color-text-muted);
+}
+
+.email-recipient-right {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12rpx;
+}
+
+.email-recipient-val {
+  font-size: 25rpx;
+  font-weight: 600;
+  color: var(--color-primary-dark);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.email-dropdown-arrow {
+  width: 12rpx;
+  height: 12rpx;
+  border-right: 3rpx solid var(--color-primary);
+  border-bottom: 3rpx solid var(--color-primary);
+  transform: rotate(45deg) translateY(-3rpx);
+  flex-shrink: 0;
+}
+
+.email-verify-inline-btn {
+  height: 68rpx;
+  border-radius: 12rpx;
+  border: 1rpx dashed var(--color-primary);
+  background: var(--color-primary-light);
+  color: var(--color-primary-dark);
+  font-size: 25rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.email-verify-inline-btn:active {
+  opacity: 0.8;
+}
+
+.email-verify-wrap {
+  margin-top: 22rpx;
+  display: flex;
+  justify-content: center;
+}
+
+.email-verify-btn {
+  min-width: 240rpx;
+  height: 72rpx;
+  padding: 0 40rpx;
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+  color: #ffffff;
+  font-size: 26rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4rpx 14rpx rgba(74, 144, 217, 0.24);
+}
+
+.email-verify-btn:active {
+  opacity: 0.85;
+}
+
+.email-privacy-tip {
+  display: block;
+  margin-top: 16rpx;
+  font-size: 21rpx;
+  color: var(--color-text-muted);
+  line-height: 1.5;
+}

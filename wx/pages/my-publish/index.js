@@ -9,7 +9,9 @@
  */
 const toast = require('../../utils/toast')
 const itemApi = require('../../api/item')
+const userApi = require('../../api/user')
 const { formatItemList } = require('../../utils/format')
+const { normalizeEmailProfile, createEmptyEmailProfile } = require('../../utils/email')
 
 Page({
   data: {
@@ -18,7 +20,24 @@ Page({
     // 各状态数量（Tab 上的角标）
     counts: { all: 0, open: 0, done: 0 },
     // 当前展示的列表
-    list: []
+    list: [],
+
+    // 邮件提醒服务与单帖控制弹层状态
+    emailAvailable: false,
+    emailVerified: false,
+    emailList: [],
+    emailPickerOptions: [],
+    emailPickerLabels: [],
+    showNotifySheet: false,
+    sheetLoading: false,
+    sheetItemId: null,
+    sheetItemTitle: '',
+    sheetEmailNotify: false,
+    sheetEmailId: null,
+    sheetPickerIndex: 0,
+    sheetEmailDisplay: '',
+    showEmailVerify: false,
+    emailVerifyTitle: '验证通知邮箱'
   },
 
   onShow() {
@@ -32,6 +51,56 @@ Page({
       return
     }
     this.refreshList()
+    this.loadEmailProfile()
+  },
+
+  stopProp() {},
+
+  loadEmailProfile() {
+    userApi.getEmailProfile().then(res => {
+      this.applyEmailProfile(normalizeEmailProfile(res.data))
+    }).catch(() => {
+      this.applyEmailProfile(createEmptyEmailProfile())
+    })
+  },
+
+  applyEmailProfile(profile, preferredEmailId) {
+    const emails = profile.emails || []
+    const options = emails.map(e => ({
+      type: 'verified',
+      emailId: e.emailId,
+      maskedEmail: e.maskedEmail,
+      label: e.maskedEmail + (e.isDefault ? '（个人默认邮箱）' : '（已验证邮箱）')
+    }))
+    if (emails.length > 0) {
+      options.push({
+        type: 'verify-new',
+        label: '+ 验证其他新邮箱'
+      })
+    }
+
+    const targetId = preferredEmailId !== undefined ? preferredEmailId : this.data.sheetEmailId
+    let chosen = null
+    if (targetId != null) {
+      chosen = emails.find(e => e.emailId === targetId) || null
+    }
+    if (!chosen && emails.length > 0) {
+      chosen = emails.find(e => e.isDefault) || emails[0]
+    }
+    const chosenId = chosen ? chosen.emailId : null
+    const selectedIdx = Math.max(0, options.findIndex(o => o.type === 'verified' && o.emailId === chosenId))
+    const activeOpt = options[selectedIdx]
+
+    this.setData({
+      emailAvailable: profile.available,
+      emailVerified: profile.verified,
+      emailList: emails,
+      emailPickerOptions: options,
+      emailPickerLabels: options.map(o => o.label),
+      sheetEmailId: chosenId,
+      sheetPickerIndex: selectedIdx,
+      sheetEmailDisplay: activeOpt && activeOpt.type === 'verified' ? activeOpt.label : '请选择接收邮箱'
+    })
   },
 
   /** 从后端拉取我发布的全部信息，再按筛选条件展示 */
@@ -101,5 +170,125 @@ Page({
         toast.success('已删除')
       }).catch(() => {})
     }).catch(() => {})
+  },
+
+  // ========================
+  //  单帖私聊邮件提醒控制
+  // ========================
+
+  onOpenNotifySheet(e) {
+    const { id, title } = e.currentTarget.dataset
+    this.setData({
+      showNotifySheet: true,
+      sheetLoading: true,
+      sheetItemId: id,
+      sheetItemTitle: title || ''
+    })
+
+    itemApi.getItemEmailNotify(id).then(res => {
+      const data = res.data || {}
+      const emailNotify = Boolean(data.emailNotify)
+      const notifyEmailId = data.notifyEmailId != null ? Number(data.notifyEmailId) : null
+      const notifyMasked = data.maskedEmail || ''
+      this.syncSheetSelection(emailNotify, notifyEmailId, notifyMasked)
+    }).catch(() => {
+      this.syncSheetSelection(false, null, '')
+    })
+  },
+
+  syncSheetSelection(emailNotify, notifyEmailId, notifyMasked) {
+    const emails = this.data.emailList || []
+    let chosen = null
+    if (notifyEmailId != null) {
+      chosen = emails.find(e => e.emailId === notifyEmailId) || null
+    }
+    if (!chosen && notifyMasked) {
+      chosen = emails.find(e => e.maskedEmail === notifyMasked) || null
+    }
+    if (!chosen && emails.length > 0) {
+      chosen = emails.find(e => e.isDefault) || emails[0]
+    }
+    const chosenId = chosen ? chosen.emailId : null
+    const options = this.data.emailPickerOptions || []
+    const selectedIdx = Math.max(0, options.findIndex(o => o.type === 'verified' && o.emailId === chosenId))
+    const activeOpt = options[selectedIdx]
+
+    this.setData({
+      sheetLoading: false,
+      sheetEmailNotify: emailNotify,
+      sheetEmailId: chosenId,
+      sheetPickerIndex: selectedIdx,
+      sheetEmailDisplay: (activeOpt && activeOpt.type === 'verified')
+        ? activeOpt.label
+        : (notifyMasked || '请选择接收邮箱')
+    })
+  },
+
+  onCloseNotifySheet() {
+    this.setData({ showNotifySheet: false })
+  },
+
+  onToggleSheetNotify() {
+    if (!this.data.sheetItemId) return
+    const nextState = !this.data.sheetEmailNotify
+    if (nextState && !this.data.emailVerified) {
+      this.onOpenVerifyModal()
+      return
+    }
+    this.saveSheetNotify(nextState, this.data.sheetEmailId)
+  },
+
+  onSheetRecipientChange(e) {
+    const idx = Number(e.detail.value)
+    const opt = this.data.emailPickerOptions[idx]
+    if (!opt) return
+
+    if (opt.type === 'verify-new') {
+      this.setData({
+        showEmailVerify: true,
+        emailVerifyTitle: '验证新通知邮箱'
+      })
+      return
+    }
+
+    this.saveSheetNotify(true, opt.emailId, '已更新接收邮箱')
+  },
+
+  saveSheetNotify(emailNotify, notifyEmailId, successMsg) {
+    const itemId = this.data.sheetItemId
+    if (!itemId) return
+    itemApi.updateItemEmailNotify(itemId, { emailNotify, notifyEmailId }).then(res => {
+      const data = res.data || {}
+      const nextNotify = typeof data.emailNotify === 'boolean' ? data.emailNotify : emailNotify
+      const nextId = data.notifyEmailId != null ? Number(data.notifyEmailId) : notifyEmailId
+      const nextMasked = data.maskedEmail || ''
+      this.syncSheetSelection(nextNotify, nextId, nextMasked)
+      toast.success(successMsg || (nextNotify ? '已开启邮件提醒' : '已关闭邮件提醒'))
+    }).catch(() => {})
+  },
+
+  onOpenVerifyModal() {
+    this.setData({
+      showEmailVerify: true,
+      emailVerifyTitle: this.data.emailVerified ? '验证新通知邮箱' : '绑定通知邮箱'
+    })
+  },
+
+  onCloseVerifyModal() {
+    this.setData({ showEmailVerify: false })
+  },
+
+  onEmailVerified(e) {
+    const detail = e.detail || {}
+    const targetEmailId = detail.emailId != null ? Number(detail.emailId) : null
+    this.setData({ showEmailVerify: false })
+    if (detail.profile) {
+      this.applyEmailProfile(detail.profile, targetEmailId)
+    } else {
+      this.loadEmailProfile()
+    }
+    if (this.data.sheetItemId) {
+      this.saveSheetNotify(true, targetEmailId, '已验证并开启邮件提醒')
+    }
   }
 })

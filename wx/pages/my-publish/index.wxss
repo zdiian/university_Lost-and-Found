@@ -206,8 +206,9 @@ page {
 /* ---- 下半部分：操作按钮 ---- */
 .pc-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 20rpx;
+  gap: 16rpx;
   margin-top: 24rpx;
   padding-top: 24rpx;
   border-top: 1rpx solid var(--color-border-light);
@@ -215,9 +216,9 @@ page {
 
 .pc-act-btn {
   height: 60rpx;
-  padding: 0 32rpx;
+  padding: 0 28rpx;
   border-radius: 30rpx;
-  font-size: 26rpx;
+  font-size: 25rpx;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -226,6 +227,13 @@ page {
 
 .pc-act-btn:active {
   opacity: 0.7;
+}
+
+.pc-act-email {
+  color: var(--color-primary);
+  border: 1rpx solid #b9d4f2;
+  background: var(--color-primary-light);
+  font-weight: 500;
 }
 
 .pc-act-delete {
@@ -319,5 +327,208 @@ page {
 }
 
 .empty-btn:active {
+  opacity: 0.85;
+}
+
+/* ============================================
+   单帖私聊邮件提醒控制弹层
+   ============================================ */
+.ns-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: flex-end;
+}
+
+.ns-sheet {
+  width: 100%;
+  background: var(--color-bg-card);
+  border-radius: 28rpx 28rpx 0 0;
+  padding: 36rpx 32rpx calc(44rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+
+.ns-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12rpx;
+}
+
+.ns-title {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.ns-close {
+  position: relative;
+  width: 52rpx;
+  height: 52rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ns-close-x1,
+.ns-close-x2 {
+  position: absolute;
+  width: 28rpx;
+  height: 3rpx;
+  border-radius: 2rpx;
+  background: var(--color-text-muted);
+}
+
+.ns-close-x1 {
+  transform: rotate(45deg);
+}
+
+.ns-close-x2 {
+  transform: rotate(-45deg);
+}
+
+.ns-item-title {
+  display: block;
+  margin-bottom: 24rpx;
+  padding: 14rpx 20rpx;
+  background: #f7f9fc;
+  border-radius: 12rpx;
+  font-size: 25rpx;
+  color: var(--color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ns-loading {
+  padding: 40rpx 0;
+  text-align: center;
+  font-size: 26rpx;
+  color: var(--color-text-muted);
+}
+
+.ns-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+  padding: 12rpx 0;
+}
+
+.ns-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ns-label {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.ns-sub {
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: var(--color-text-muted);
+}
+
+.ns-switch {
+  width: 92rpx;
+  height: 52rpx;
+  border-radius: var(--radius-full);
+  background: var(--color-border);
+  padding: 4rpx;
+  box-sizing: border-box;
+  transition: background 0.2s;
+  flex-shrink: 0;
+}
+
+.ns-switch-dot {
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.15);
+  transition: transform 0.2s;
+}
+
+.ns-switch-on {
+  background: var(--color-primary);
+}
+
+.ns-switch-on .ns-switch-dot {
+  transform: translateX(40rpx);
+}
+
+.ns-picker-wrap {
+  margin-top: 24rpx;
+  padding-top: 24rpx;
+  border-top: 1rpx solid var(--color-border-light);
+}
+
+.ns-picker-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  min-height: 80rpx;
+  padding: 12rpx 22rpx;
+  background: #f8fafc;
+  border: 1rpx solid #d9e6f5;
+  border-radius: 14rpx;
+  box-sizing: border-box;
+}
+
+.ns-picker-label {
+  flex-shrink: 0;
+  font-size: 26rpx;
+  color: var(--color-text-muted);
+}
+
+.ns-picker-right {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12rpx;
+}
+
+.ns-picker-val {
+  font-size: 26rpx;
+  font-weight: 600;
+  color: var(--color-primary-dark);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ns-picker-arrow {
+  width: 12rpx;
+  height: 12rpx;
+  border-right: 3rpx solid var(--color-primary);
+  border-bottom: 3rpx solid var(--color-primary);
+  transform: rotate(45deg) translateY(-3rpx);
+  flex-shrink: 0;
+}
+
+.ns-bind-btn {
+  margin-top: 24rpx;
+  height: 84rpx;
+  border-radius: 42rpx;
+  background: var(--color-primary);
+  color: #ffffff;
+  font-size: 28rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ns-bind-btn:active {
   opacity: 0.85;
 }

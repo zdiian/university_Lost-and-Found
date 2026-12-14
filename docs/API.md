@@ -43,6 +43,29 @@
 
 资料字段包括 `userId, userName, sex, avatar, createTime, roleId`，联表查询还包含 `roleName`。响应不提供密码、哈希或微信 OpenID。密码必须非空且不超过 72 个 UTF-8 字节，禁止提交已有哈希。微信用户首次登录时服务端生成随机口令后哈希存储，授权码只能发送到后端。
 
+## 私聊邮件提醒
+
+以下接口均需登录。一个账号最多绑定 5 个已验证邮箱，每个帖子只能选其中一个。邮箱归属和帖子归属由服务端结合登录身份核验。公开的 `contact` 不决定邮件去向，发帖与设置提醒时只传已验证邮箱的编号。邮箱、验证码不写日志或客户端持久缓存。
+
+| 方法 | 路径 | 输入与返回 |
+| --- | --- | --- |
+| GET | `/system/user/profile/email` | `data` 返回下方的邮箱状态。服务关闭时 `available=false`，隐藏入口，不查询绑定 |
+| POST | `/system/user/profile/email/code` | 传 `email`。本人已验证过时返回 `data.alreadyVerified=true` 和 `emailId`，直接选中，不发信、不改默认。否则为 false，并返回 `retryAfterSeconds` 和 `expiresInSeconds`。同一账号或邮箱至少间隔 60 秒，每小时各限 5 次 |
+| POST | `/system/user/profile/email/verify` | 传 `email`、6 位字符串 `code`，可选布尔值 `setDefault`，省略为 true。首个地址自动设为默认。返回邮箱状态及本次的 `verifiedEmailId`。验证码 10 分钟有效，最多错 5 次，重发后旧码失效 |
+| PUT | `/system/user/profile/email/{emailId}/default` | 无请求体，仅设置本人默认邮箱。返回更新后的邮箱状态，不改变已发布帖子的收件地址 |
+| DELETE | `/system/user/profile/email/{emailId}` | 无请求体，仅解绑该地址，并取消使用它的帖子提醒和待发任务。若删除的是默认邮箱，则按编号选择最早保留的地址作为默认 |
+| DELETE | `/system/user/profile/email` | 无请求体，解绑全部并取消全部帖子提醒和待发任务。与单个解绑区分，需明确确认 |
+| GET | `/item/item/{itemId}/email-notify` | 仅发布人，返回 `data.emailNotify`、`notifyEmailId` 和 `maskedEmail`。关闭时编号为 null，脱敏地址为空串 |
+| PUT | `/item/item/{itemId}/email-notify` | 仅发布人。传布尔值 `emailNotify`，开启时可传本人已验证的 `notifyEmailId`，省略使用当前默认。返回同 GET。关闭或改选其他邮箱会取消该帖原待发提醒，重复选同一地址保留待发任务 |
+
+**邮箱状态**包含 `available`、`verified`（至少有一个已验证地址）、`maskedEmail`（默认地址脱敏值或空串）、`defaultEmailId`、`verifiedEmailId`（仅验证成功时非空）和 `emails` 数组。列表项为 `emailId`、`maskedEmail` 和 `isDefault`。按编号选择，脱敏文本可能重复。接口不返回完整绑定邮箱。逐个解绑后请重新 GET 状态。
+
+**发布页**在开启提醒后展示“提醒发到”单选框，预选默认地址。若 `contact` 是不同邮箱，可选“使用本次填写邮箱”，调用发码接口。已验证则用返回的 `emailId`，否则验证时传 `setDefault=false`，用返回的 `verifiedEmailId`。不要用 `defaultEmailId` 覆盖本次选择。验证成功的地址保留在本人列表，个人页可以单独移除。默认与本次选项都不能自动填入公开联系方式。
+
+**提交**使用 `POST /item/item/insertItem`，仅勾选时增传 `emailNotify=true` 和 `notifyEmailId`。省略开关或传 false 不开启。旧客户端省略编号时使用当时的默认邮箱。开启仅限进行中的帖子。传他人或已解绑的编号返回 HTTP 403，不自动切换其他邮箱。未验证、校验失败等业务错误按 `code=500` 展示 `msg`。开启失败则整次发布回滚。普通 `updateItem` 不修改提醒，公开物品和用户接口不返回绑定或订阅信息。
+
+私聊接口不变。仅向进行中且已开启提醒的帖主发送。首条未读等待约 30 秒，同一帖子同一对方的连续留言合并，同一订阅下两次提醒至少间隔 15 分钟。已读、停用、完成或删除后不投递待发提醒。已交给邮件服务器的邮件无法撤回。提醒不含私聊正文及联系方式，发送失败不改变留言结果。
+
 ## 物品
 
 物品写入字段包括 `type`（`lost` 或 `found`）、`title, description, categoryId, location, contact`，可选 `images`（逗号连接的路径）、`happenTime`（年月日）、`urgent`（0 或 1）、`reward`。新建时服务端写入当前用户、`open` 状态和零浏览量。查询可附加 `categoryName, userName, userAvatar`。联系方式在物品接口公开，请提醒发布者注意。
