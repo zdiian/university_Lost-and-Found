@@ -3,7 +3,6 @@ import json
 import os
 import re
 import secrets
-import shutil
 import socketserver
 import subprocess
 import sys
@@ -17,7 +16,7 @@ from urllib import request, error
 
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "scripts"))
-from verify import APP, DB, ENV, JAVA, check, http, port, run, stop, wait_for
+from verify import APP, DB, ENV, JAVA, check, http, mysqld_server, port, run, stop, wait_for
 
 
 class Smtp(socketserver.StreamRequestHandler):
@@ -248,10 +247,7 @@ def verify(tmp, smtp):
     password = secrets.token_hex(24)
     init = tmp / "bootstrap.sql"
     init.write_text("ALTER USER 'root'@'localhost' IDENTIFIED BY '" + password + "';\n")
-    mysqld = shutil.which("mysqld")
-    server = [mysqld, "--no-defaults", "--datadir=" + str(data), "--console"]
-    if os.name == "nt":
-        server.append("--basedir=" + str(Path(mysqld).parents[1]))
+    server = mysqld_server(data, tmp)
     check(run(server + ["--initialize-insecure"], tmp, env).returncode == 0, "temporary data directory")
     client = ["mysql", "--no-defaults", "--protocol=tcp", "--host=127.0.0.1", "--port=" + str(port_db),
               "--user=root", "--batch", "--skip-column-names", "--default-character-set=utf8mb4"]
@@ -353,6 +349,10 @@ def verify(tmp, smtp):
                 db.wait(15)
         finally:
             stop(db)
+            if os.name != "nt":
+                for arg in server:
+                    if arg.startswith("--socket="):
+                        Path(arg.split("=", 1)[1]).unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
