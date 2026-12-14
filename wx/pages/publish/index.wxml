@@ -208,4 +208,6 @@
     bind:verified="onEmailVerified"
   />
 
+  <privacy-popup />
+
 </view>

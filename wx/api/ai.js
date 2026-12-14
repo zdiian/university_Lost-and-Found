@@ -78,10 +78,14 @@ function aiChatStream({ question, history, onDelta, onDone, onError }) {
     enableChunked: true,
     timeout: 60000,
     success(res) {
-      // 流走完了还没收到 done/error，说明后端没按 SSE 返回（如被网关拦了）
+      // 流走完了还没收到 done/error，说明后端没按 SSE 返回（如被网关或限流拦了）
       if (!finished) {
         finished = true
-        onError && onError('AI 服务暂时不可用，请稍后再试')
+        if (res && res.statusCode === 429) {
+          onError && onError('提问过于频繁，请稍后再试')
+        } else {
+          onError && onError('AI 服务暂时不可用，请稍后再试')
+        }
       }
     },
     fail() {

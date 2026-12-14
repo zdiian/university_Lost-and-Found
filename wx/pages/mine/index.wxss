@@ -787,3 +787,45 @@
   font-size: 24rpx;
   color: var(--color-danger);
 }
+
+.login-privacy-row {
+  margin-top: 24rpx;
+  text-align: center;
+}
+
+.login-privacy-text {
+  font-size: 23rpx;
+  color: var(--color-primary);
+}
+
+.pf-compliance-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20rpx;
+  padding: 6rpx 0 8rpx;
+}
+
+.pf-compliance-link {
+  font-size: 24rpx;
+  color: var(--color-text-muted);
+}
+
+.pf-compliance-sep {
+  font-size: 22rpx;
+  color: var(--color-border);
+}
+
+.pf-compliance-btn {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 24rpx;
+  line-height: 1.4;
+  border: none;
+}
+
+.pf-compliance-btn::after {
+  border: none;
+}
