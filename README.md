@@ -14,7 +14,10 @@ flowchart LR
   API -->|Spring AI| AI[DeepSeek]
 ```
 
-后端使用 Java 21、Spring Boot 3.5、Spring Security、JJWT、MyBatis-Plus 和 Druid。网页使用 Vue 3、Vite 7、Pinia、Vue Router、Axios、Tailwind CSS、ECharts 和 wangEditor。小程序使用原生 JavaScript、WXML 和 WXSS。数据库保存用户、物品和留言等业务数据，上传文件存放在服务器文件系统。
+**技术栈：**
+
+- **前端**：Web 管理端使用 Vue 3、Vite 7、Pinia、Vue Router、Axios、Tailwind CSS、ECharts、wangEditor；微信小程序使用原生 JavaScript、WXML、WXSS。
+- **后端**：Java 21、Spring Boot 3.5、Spring Security、JJWT、MyBatis-Plus、Druid、Spring AI（DeepSeek）、MySQL（保存用户、物品和留言等业务数据，上传文件存放在服务器文件系统）。
 
 | 位置 | 用途 |
 | --- | --- |
