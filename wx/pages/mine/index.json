@@ -1,3 +1,6 @@
 {
-  "navigationBarTitleText": "我的"
+  "navigationBarTitleText": "我的",
+  "usingComponents": {
+    "email-verify-modal": "/components/email-verify-modal/index"
+  }
 }

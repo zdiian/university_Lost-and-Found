@@ -159,13 +159,24 @@
           <text class="pf-mi-value">{{userName}}</text>
         </view>
         <!-- 性别（点击可修改） -->
-        <view class="pf-menu-item pf-menu-item-last" bindtap="onChangeGender">
+        <view class="pf-menu-item {{emailAvailable ? '' : 'pf-menu-item-last'}}" bindtap="onChangeGender">
           <view class="pf-mi-left">
             <view class="pf-mi-icon pf-mi-icon-gender">G</view>
             <text class="pf-mi-label">性别</text>
           </view>
           <view class="pf-mi-right">
             <text class="pf-mi-value">{{genderText || '未设置'}}</text>
+            <text class="pf-mi-arrow">›</text>
+          </view>
+        </view>
+        <!-- 通知邮箱（服务启用时展示） -->
+        <view wx:if="{{emailAvailable}}" class="pf-menu-item pf-menu-item-last" bindtap="onOpenEmailManage">
+          <view class="pf-mi-left">
+            <view class="pf-mi-icon pf-mi-icon-email">E</view>
+            <text class="pf-mi-label">通知邮箱</text>
+          </view>
+          <view class="pf-mi-right">
+            <text class="pf-mi-value {{!emailVerified ? 'pf-mi-value-muted' : ''}}">{{emailSummaryText}}</text>
             <text class="pf-mi-arrow">›</text>
           </view>
         </view>
@@ -181,5 +192,58 @@
     </view>
 
   </view>
+
+  <!-- 通知邮箱管理弹层（已绑定后管理多个邮箱/切换默认/解绑） -->
+  <view wx:if="{{showEmailManage}}" class="em-mask" bindtap="onCloseEmailManage">
+    <view class="em-sheet" catchtap="stopProp">
+      <view class="em-head">
+        <text class="em-title">通知邮箱管理</text>
+        <view class="em-close" bindtap="onCloseEmailManage">
+          <view class="em-close-x1"></view>
+          <view class="em-close-x2"></view>
+        </view>
+      </view>
+      <text class="em-desc">私聊离线提醒仅发送至已验证邮箱，发帖时可按需选择接收地址，不会随帖子公开展示。</text>
+
+      <view class="em-list">
+        <view class="em-item" wx:for="{{emailList}}" wx:key="index">
+          <view class="em-item-left">
+            <text class="em-email">{{item.maskedEmail}}</text>
+            <text wx:if="{{item.isDefault}}" class="em-default-tag">默认</text>
+          </view>
+          <view class="em-item-ops">
+            <text
+              wx:if="{{!item.isDefault && item.emailId !== null}}"
+              class="em-op-link"
+              bindtap="onSetDefaultEmail"
+              data-id="{{item.emailId}}"
+            >设为默认</text>
+            <text
+              class="em-op-danger"
+              bindtap="onUnbindSingleEmail"
+              data-id="{{item.emailId}}"
+              data-masked="{{item.maskedEmail}}"
+            >解绑</text>
+          </view>
+        </view>
+      </view>
+
+      <button class="em-add-btn" bindtap="onOpenEmailVerify">添加 / 更换通知邮箱</button>
+      <view wx:if="{{emailList.length > 1}}" class="em-unbind-all" bindtap="onUnbindAllEmail">
+        <text class="em-unbind-all-text">解绑全部邮箱并关闭所有提醒</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 通用邮箱验证码弹窗 -->
+  <email-verify-modal
+    visible="{{showEmailVerify}}"
+    title="{{emailVerifyTitle}}"
+    set-default="{{emailVerifySetDefault}}"
+    show-set-default-option="{{emailList.length > 0}}"
+    notice="{{emailVerifyNotice}}"
+    bind:close="onCloseEmailVerify"
+    bind:verified="onEmailVerified"
+  />
 
 </view>

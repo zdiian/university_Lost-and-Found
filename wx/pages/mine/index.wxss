@@ -534,6 +534,10 @@
   background: linear-gradient(135deg, #faad14, #ffc53d);
 }
 
+.pf-mi-icon-email {
+  background: linear-gradient(135deg, #597ef7, #85a5ff);
+}
+
 .pf-mi-icon-id {
   background: linear-gradient(135deg, #8c8c8c, #bfbfbf);
 }
@@ -551,6 +555,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.pf-mi-value-muted {
+  color: var(--color-text-placeholder);
 }
 
 /* 右侧箭头 + 值容器 */
@@ -616,4 +624,166 @@
   font-size: 22rpx;
   color: var(--color-text-placeholder);
   letter-spacing: 1rpx;
+}
+
+/* ============================================
+   通知邮箱管理弹层
+   ============================================ */
+.em-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: flex-end;
+}
+
+.em-sheet {
+  width: 100%;
+  background: var(--color-bg-card);
+  border-radius: 28rpx 28rpx 0 0;
+  padding: 36rpx 32rpx calc(36rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+
+.em-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14rpx;
+}
+
+.em-title {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.em-close {
+  position: relative;
+  width: 52rpx;
+  height: 52rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.em-close-x1,
+.em-close-x2 {
+  position: absolute;
+  width: 28rpx;
+  height: 3rpx;
+  border-radius: 2rpx;
+  background: var(--color-text-muted);
+}
+
+.em-close-x1 {
+  transform: rotate(45deg);
+}
+
+.em-close-x2 {
+  transform: rotate(-45deg);
+}
+
+.em-desc {
+  display: block;
+  margin-bottom: 24rpx;
+  font-size: 24rpx;
+  color: var(--color-text-muted);
+  line-height: 1.6;
+}
+
+.em-list {
+  margin-bottom: 28rpx;
+  border: 1rpx solid var(--color-border-light);
+  border-radius: 16rpx;
+  overflow: hidden;
+  background: #fafafa;
+}
+
+.em-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 24rpx 24rpx;
+  background: var(--color-bg-card);
+  border-bottom: 1rpx solid var(--color-border-light);
+}
+
+.em-item:last-child {
+  border-bottom: none;
+}
+
+.em-item-left {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  flex: 1;
+  min-width: 0;
+}
+
+.em-email {
+  font-size: 27rpx;
+  font-weight: 500;
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.em-default-tag {
+  flex-shrink: 0;
+  padding: 2rpx 12rpx;
+  border-radius: 8rpx;
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+  font-size: 20rpx;
+  font-weight: 600;
+}
+
+.em-item-ops {
+  display: flex;
+  align-items: center;
+  gap: 22rpx;
+  flex-shrink: 0;
+}
+
+.em-op-link {
+  font-size: 24rpx;
+  color: var(--color-primary);
+  font-weight: 500;
+}
+
+.em-op-danger {
+  font-size: 24rpx;
+  color: var(--color-danger);
+}
+
+.em-add-btn {
+  width: 100%;
+  height: 88rpx;
+  border-radius: 44rpx;
+  background: var(--color-primary);
+  color: #ffffff;
+  font-size: 29rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.em-add-btn::after {
+  border: none;
+}
+
+.em-unbind-all {
+  margin-top: 22rpx;
+  text-align: center;
+  padding: 10rpx 0;
+}
+
+.em-unbind-all-text {
+  font-size: 24rpx;
+  color: var(--color-danger);
 }

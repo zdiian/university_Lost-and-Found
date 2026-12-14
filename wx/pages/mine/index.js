@@ -13,7 +13,8 @@
  */
 
 const { wxLogin, logout } = require('../../api/login')
-const { updateProfile } = require('../../api/user')
+const { updateProfile, getEmailProfile, setDefaultEmail, unbindEmail } = require('../../api/user')
+const { normalizeEmailProfile, createEmptyEmailProfile } = require('../../utils/email')
 const toast = require('../../utils/toast')
 
 Page({
@@ -40,7 +41,17 @@ Page({
     // 后端用户数据
     userId: '',
     userName: '',
-    genderText: ''
+    genderText: '',
+    // 通知邮箱状态
+    emailAvailable: false,
+    emailVerified: false,
+    emailList: [],
+    emailSummaryText: '未绑定',
+    showEmailManage: false,
+    showEmailVerify: false,
+    emailVerifyTitle: '绑定通知邮箱',
+    emailVerifySetDefault: true,
+    emailVerifyNotice: ''
   },
 
   onShow() {
@@ -90,6 +101,7 @@ Page({
         tempNickName: cachedInfo?.nickName || ''
       })
 
+      this.loadEmailProfile()
 
     } else {
       this.setData({
@@ -101,7 +113,13 @@ Page({
         genderText: '',
         tempAvatar: '',
         tempNickName: '',
-        nicknameFocus: false
+        nicknameFocus: false,
+        emailAvailable: false,
+        emailVerified: false,
+        emailList: [],
+        emailSummaryText: '未绑定',
+        showEmailManage: false,
+        showEmailVerify: false
       })
     }
   },
@@ -173,6 +191,7 @@ Page({
                 ? (serverUser.sex === 0 ? '男' : '女')
                 : ''
             })
+            that.loadEmailProfile()
             toast.success('欢迎回来')
           } else {
             // 新用户或未设置过头像 → 进设置页（自动聚焦昵称框，弹出微信昵称建议）
@@ -275,6 +294,7 @@ Page({
           userName: tempNickName.trim()
         })
 
+        that.loadEmailProfile()
         toast.success('设置完成')
       }).catch(() => {
         that.setData({ saving: false })
@@ -353,6 +373,117 @@ Page({
     })
   },
 
+  // ========================
+  //  通知邮箱管理
+  // ========================
+
+  stopProp() {},
+
+  loadEmailProfile() {
+    getEmailProfile().then(res => {
+      this.applyEmailProfile(normalizeEmailProfile(res.data))
+    }).catch(() => {
+      this.applyEmailProfile(createEmptyEmailProfile())
+    })
+  },
+
+  applyEmailProfile(profile) {
+    const emails = profile.emails || []
+    let summary = '未绑定'
+    if (profile.verified && profile.maskedEmail) {
+      summary = emails.length > 1
+        ? profile.maskedEmail + ' 等' + emails.length + '个'
+        : profile.maskedEmail
+    }
+    this.setData({
+      emailAvailable: profile.available,
+      emailVerified: profile.verified,
+      emailList: emails,
+      emailSummaryText: summary
+    })
+  },
+
+  onOpenEmailManage() {
+    if (!this.data.emailAvailable) return
+    if (this.data.emailList.length === 0) {
+      this.setData({
+        showEmailVerify: true,
+        emailVerifyTitle: '绑定通知邮箱',
+        emailVerifySetDefault: true,
+        emailVerifyNotice: ''
+      })
+      return
+    }
+    this.setData({ showEmailManage: true })
+  },
+
+  onCloseEmailManage() {
+    this.setData({ showEmailManage: false })
+  },
+
+  onOpenEmailVerify() {
+    this.setData({
+      showEmailManage: false,
+      showEmailVerify: true,
+      emailVerifyTitle: this.data.emailVerified ? '添加 / 更换通知邮箱' : '绑定通知邮箱',
+      emailVerifySetDefault: true,
+      emailVerifyNotice: this.data.emailVerified
+        ? '若后端为单邮箱模式，更换为不同邮箱会关闭原有帖子的提醒；多邮箱模式下可保留已有邮箱并新增接收地址。'
+        : ''
+    })
+  },
+
+  onCloseEmailVerify() {
+    this.setData({ showEmailVerify: false })
+  },
+
+  onEmailVerified(e) {
+    const detail = e.detail || {}
+    if (detail.profile) {
+      this.applyEmailProfile(detail.profile)
+    } else {
+      this.loadEmailProfile()
+    }
+    this.setData({ showEmailVerify: false })
+  },
+
+  onSetDefaultEmail(e) {
+    const emailId = e.currentTarget.dataset.id
+    if (emailId == null) return
+    setDefaultEmail(emailId).then(res => {
+      if (res.data) {
+        this.applyEmailProfile(normalizeEmailProfile(res.data))
+      } else {
+        this.loadEmailProfile()
+      }
+      toast.success('已设为默认邮箱')
+    }).catch(() => {})
+  },
+
+  onUnbindSingleEmail(e) {
+    const { id, masked } = e.currentTarget.dataset
+    const targetId = id !== '' && id !== null && id !== undefined ? Number(id) : undefined
+    toast.confirm(`解绑 ${masked || '该邮箱'} 后，关联帖子的邮件提醒将被关闭，确定继续吗？`, '解绑邮箱').then(() => {
+      unbindEmail(targetId).then(() => {
+        toast.success('已解绑')
+        this.loadEmailProfile()
+        if (this.data.emailList.length <= 1) {
+          this.setData({ showEmailManage: false })
+        }
+      }).catch(() => {})
+    }).catch(() => {})
+  },
+
+  onUnbindAllEmail() {
+    toast.confirm('解绑全部通知邮箱后，所有帖子的私聊邮件提醒都会关闭并取消待发任务，确定继续吗？', '解绑全部邮箱').then(() => {
+      unbindEmail().then(() => {
+        toast.success('已解绑全部邮箱')
+        this.setData({ showEmailManage: false })
+        this.loadEmailProfile()
+      }).catch(() => {})
+    }).catch(() => {})
+  },
+
   /** 我的发布 */
   goMyPublish() {
     wx.navigateTo({ url: '/pages/my-publish/index' })
@@ -384,7 +515,13 @@ Page({
       genderText: '',
       tempAvatar: '',
       tempNickName: '',
-      nicknameFocus: false
+      nicknameFocus: false,
+      emailAvailable: false,
+      emailVerified: false,
+      emailList: [],
+      emailSummaryText: '未绑定',
+      showEmailManage: false,
+      showEmailVerify: false
     })
     toast.success('已退出登录')
   }

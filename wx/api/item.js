@@ -75,6 +75,34 @@ function deleteMyItem(itemId) {
   return del('/item/item/deleteMyItem/' + itemId, {}, { showLoading: true })
 }
 
+/**
+ * 查询本人单个帖子的私聊邮件提醒状态
+ * @param {number} itemId - 物品ID
+ * @param {object} options - 请求附加项
+ * @returns {Promise}
+ */
+function getItemEmailNotify(itemId, options = {}) {
+  return get('/item/item/' + itemId + '/email-notify', {}, { silent: true, ...options })
+}
+
+/**
+ * 更新本人单个帖子的私聊邮件提醒开关与接收邮箱
+ * @param {number} itemId - 物品ID
+ * @param {object} data
+ * @param {boolean} data.emailNotify - 是否开启邮件提醒
+ * @param {number|null} [data.notifyEmailId] - 指定接收提醒的已验证邮箱ID（可选，省略则走默认邮箱）
+ * @returns {Promise}
+ */
+function updateItemEmailNotify(itemId, data) {
+  const payload = {
+    emailNotify: Boolean(data.emailNotify)
+  }
+  if (payload.emailNotify && data.notifyEmailId != null) {
+    payload.notifyEmailId = Number(data.notifyEmailId)
+  }
+  return put('/item/item/' + itemId + '/email-notify', payload, { showLoading: true })
+}
+
 module.exports = {
   selectItemList,
   selectMyItemList,
@@ -83,5 +111,7 @@ module.exports = {
   insertItem,
   finishItem,
   increaseViews,
-  deleteMyItem
+  deleteMyItem,
+  getItemEmailNotify,
+  updateItemEmailNotify
 }

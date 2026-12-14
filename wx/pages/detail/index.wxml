@@ -77,6 +77,45 @@
     <view class="pub-role">{{item.type === 'found' ? '拾主' : '失主'}}</view>
   </view>
 
+  <!-- ========== 本人进行中帖子：私聊邮件提醒设置 ========== -->
+  <view wx:if="{{isMine && item.status === 'open' && emailAvailable}}" class="notify-card">
+    <view class="card-head">
+      <view class="card-head-bar"></view>
+      <text class="card-head-title">私聊邮件提醒</text>
+    </view>
+
+    <view class="notify-row" bindtap="onToggleEmailNotify">
+      <view class="notify-col">
+        <text class="notify-label">收到新私聊时发送邮件提醒</text>
+        <text class="notify-sub">仅本人可见，有未读新留言时自动合并提醒</text>
+      </view>
+      <view class="notify-switch {{emailNotify ? 'notify-switch-on' : ''}}">
+        <view class="notify-switch-dot"></view>
+      </view>
+    </view>
+
+    <view wx:if="{{emailVerified}}" class="notify-picker-wrap">
+      <picker
+        mode="selector"
+        range="{{emailPickerLabels}}"
+        value="{{selectedPickerIndex}}"
+        bindchange="onRecipientChange"
+      >
+        <view class="notify-picker-btn">
+          <text class="notify-picker-label">接收邮箱</text>
+          <view class="notify-picker-right">
+            <text class="notify-picker-val">{{selectedEmailDisplay}}</text>
+            <view class="notify-picker-arrow"></view>
+          </view>
+        </view>
+      </picker>
+    </view>
+
+    <view wx:else class="notify-bind-btn" bindtap="onOpenVerifyModal">
+      绑定并验证通知邮箱
+    </view>
+  </view>
+
   <!-- ========== 相关推荐 ========== -->
   <view class="related-card" wx:if="{{related.length > 0}}">
     <view class="card-head">
@@ -112,5 +151,16 @@
       {{item.type === 'found' ? '物品已归还' : '物品已找回'}}
     </view>
   </view>
+
+  <!-- 页内邮箱验证弹窗 -->
+  <email-verify-modal
+    visible="{{showEmailVerify}}"
+    title="{{emailVerifyTitle}}"
+    set-default="{{!emailVerified}}"
+    show-set-default-option="{{emailVerified}}"
+    notice="{{emailVerified ? '验证后将添加到你的通知邮箱列表，并用于本帖接收私聊提醒。' : ''}}"
+    bind:close="onCloseVerifyModal"
+    bind:verified="onEmailVerified"
+  />
 
 </view>

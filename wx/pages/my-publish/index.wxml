@@ -53,6 +53,9 @@
 
       <!-- 下半部分：操作按钮（catchtap 阻止冒泡到卡片） -->
       <view class="pc-actions">
+        <view wx:if="{{emailAvailable && item.status === 'open'}}"
+              class="pc-act-btn pc-act-email"
+              catchtap="onOpenNotifySheet" data-id="{{item.id}}" data-title="{{item.title}}">邮件提醒</view>
         <view class="pc-act-btn pc-act-delete"
               catchtap="onDeleteTap" data-id="{{item.id}}">删除</view>
         <view wx:if="{{item.status === 'open'}}"
@@ -80,5 +83,65 @@
     <text class="empty-hint">丢了东西或捡到物品，都可以来发布</text>
     <view class="empty-btn" bindtap="goPublish">去发布</view>
   </view>
+
+  <!-- ========== 单帖私聊邮件提醒控制弹层 ========== -->
+  <view wx:if="{{showNotifySheet}}" class="ns-mask" bindtap="onCloseNotifySheet">
+    <view class="ns-sheet" catchtap="stopProp">
+      <view class="ns-head">
+        <text class="ns-title">私聊邮件提醒</text>
+        <view class="ns-close" bindtap="onCloseNotifySheet">
+          <view class="ns-close-x1"></view>
+          <view class="ns-close-x2"></view>
+        </view>
+      </view>
+      <text class="ns-item-title">{{sheetItemTitle}}</text>
+
+      <view wx:if="{{sheetLoading}}" class="ns-loading">正在查询提醒状态...</view>
+
+      <view wx:else>
+        <view class="ns-row" bindtap="onToggleSheetNotify">
+          <view class="ns-col">
+            <text class="ns-label">收到新私聊时发送邮件提醒</text>
+            <text class="ns-sub">未读留言会自动合并发送离线提醒，不附正文</text>
+          </view>
+          <view class="ns-switch {{sheetEmailNotify ? 'ns-switch-on' : ''}}">
+            <view class="ns-switch-dot"></view>
+          </view>
+        </view>
+
+        <view wx:if="{{emailVerified}}" class="ns-picker-wrap">
+          <picker
+            mode="selector"
+            range="{{emailPickerLabels}}"
+            value="{{sheetPickerIndex}}"
+            bindchange="onSheetRecipientChange"
+          >
+            <view class="ns-picker-btn">
+              <text class="ns-picker-label">接收邮箱</text>
+              <view class="ns-picker-right">
+                <text class="ns-picker-val">{{sheetEmailDisplay}}</text>
+                <view class="ns-picker-arrow"></view>
+              </view>
+            </view>
+          </picker>
+        </view>
+
+        <view wx:else class="ns-bind-btn" bindtap="onOpenVerifyModal">
+          绑定并验证通知邮箱
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 页内邮箱验证弹窗 -->
+  <email-verify-modal
+    visible="{{showEmailVerify}}"
+    title="{{emailVerifyTitle}}"
+    set-default="{{!emailVerified}}"
+    show-set-default-option="{{emailVerified}}"
+    notice="{{emailVerified ? '验证后将添加到你的通知邮箱列表，并用于本帖接收私聊提醒。' : ''}}"
+    bind:close="onCloseVerifyModal"
+    bind:verified="onEmailVerified"
+  />
 
 </view>

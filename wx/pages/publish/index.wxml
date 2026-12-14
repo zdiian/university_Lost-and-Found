@@ -108,8 +108,59 @@
       <text class="form-label"><text class="required">*</text>联系方式</text>
     </view>
     <input class="form-input" value="{{contact}}"
-           placeholder="如：微信号 / 电话 / QQ"
+           placeholder="如：微信号 / 电话 / QQ / 邮箱"
            placeholder-class="form-ph" bindinput="onContactInput" />
+
+    <!-- 动态邮件提醒区（后端开启邮件提醒服务，且识别到邮箱或用户已绑定邮箱时展示） -->
+    <view wx:if="{{emailAvailable && (contactIsEmail || emailVerified)}}" class="email-notify-box">
+      <!-- 识别到邮箱提示 -->
+      <view wx:if="{{contactIsEmail}}" class="email-detected-row">
+        <view class="email-detected-icon">✓</view>
+        <text class="email-detected-text">已识别为邮箱地址</text>
+      </view>
+
+      <!-- 勾选私聊邮件提醒 -->
+      <view class="email-check-row" bindtap="onToggleEmailNotify">
+        <view class="email-checkbox {{emailNotify ? 'email-checkbox-on' : ''}}">
+          <view wx:if="{{emailNotify}}" class="email-check-mark"></view>
+        </view>
+        <text class="email-check-label">收到新私聊时发送邮件提醒</text>
+      </view>
+
+      <!-- 已有已验证邮箱：提供下拉按钮区分并选择发送地址 -->
+      <view wx:if="{{emailVerified}}" class="email-recipient-wrap">
+        <picker
+          mode="selector"
+          range="{{emailPickerLabels}}"
+          value="{{selectedPickerIndex}}"
+          bindchange="onEmailRecipientChange"
+        >
+          <view class="email-recipient-btn">
+            <text class="email-recipient-prefix">提醒发送至</text>
+            <view class="email-recipient-right">
+              <text class="email-recipient-val">{{selectedEmailDisplay}}</text>
+              <view class="email-dropdown-arrow"></view>
+            </view>
+          </view>
+        </picker>
+
+        <!-- 若联系方式填了邮箱且本轮尚未确认验证，提供快捷按钮直接验证该新地址 -->
+        <view
+          wx:if="{{contactIsEmail && !contactVerifiedInSession}}"
+          class="email-verify-inline-btn"
+          bindtap="onVerifyContactEmail"
+        >
+          验证并使用当前填写的邮箱
+        </view>
+      </view>
+
+      <!-- 尚未绑定任何通知邮箱：按原型居中展示【验证邮箱】按钮 -->
+      <view wx:elif="{{contactIsEmail}}" class="email-verify-wrap">
+        <view class="email-verify-btn" bindtap="onVerifyContactEmail">验证邮箱</view>
+      </view>
+
+      <text class="email-privacy-tip">联系方式将公开展示；通知邮箱仅用于发送私聊提醒，不会随帖子公开</text>
+    </view>
   </view>
 
   <!-- ========== 寻物专属：急寻 + 悬赏 ========== -->
@@ -144,5 +195,17 @@
     </view>
     <text class="submit-tip">发布即表示同意平台信息真实性承诺</text>
   </view>
+
+  <!-- 页内邮箱验证弹窗（保留已填表单） -->
+  <email-verify-modal
+    visible="{{showEmailVerify}}"
+    title="{{emailVerifyTitle}}"
+    initial-email="{{emailVerifyInitial}}"
+    set-default="{{emailVerifySetDefault}}"
+    show-set-default-option="{{emailVerified}}"
+    notice="{{emailVerifyNotice}}"
+    bind:close="onCloseEmailVerify"
+    bind:verified="onEmailVerified"
+  />
 
 </view>

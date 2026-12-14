@@ -1,0 +1,77 @@
+<!-- 通知邮箱验证弹窗组件 -->
+<view wx:if="{{visible}}" class="evm-mask" bindtap="onClose">
+  <view class="evm-sheet" catchtap="stopProp">
+    <view class="evm-head">
+      <text class="evm-title">{{title}}</text>
+      <view class="evm-close" bindtap="onClose">
+        <view class="evm-close-x1"></view>
+        <view class="evm-close-x2"></view>
+      </view>
+    </view>
+
+    <!-- 业务提示（如换绑影响说明） -->
+    <view wx:if="{{notice}}" class="evm-notice">
+      <text class="evm-notice-text">{{notice}}</text>
+    </view>
+
+    <!-- 邮箱输入 -->
+    <view class="evm-field">
+      <text class="evm-label">邮箱地址</text>
+      <input
+        class="evm-input"
+        type="text"
+        value="{{email}}"
+        maxlength="254"
+        placeholder="请输入常规邮箱，如 student@example.com"
+        placeholder-class="evm-ph"
+        bindinput="onEmailInput"
+      />
+    </view>
+
+    <!-- 验证码输入 + 发送按钮 -->
+    <view class="evm-field">
+      <text class="evm-label">6 位数字验证码</text>
+      <view class="evm-code-row">
+        <input
+          class="evm-input evm-code-input"
+          type="number"
+          value="{{code}}"
+          maxlength="6"
+          placeholder="请输入 6 位验证码"
+          placeholder-class="evm-ph"
+          bindinput="onCodeInput"
+        />
+        <button
+          class="evm-send-btn {{sendingCode || countdown > 0 ? 'evm-send-btn-disabled' : ''}}"
+          disabled="{{sendingCode || countdown > 0}}"
+          bindtap="handleSendCode"
+        >
+          {{sendingCode ? '发送中...' : (countdown > 0 ? countdown + 's 后重发' : '获取验证码')}}
+        </button>
+      </view>
+      <text wx:if="{{codeHint}}" class="evm-hint">{{codeHint}}</text>
+    </view>
+
+    <!-- 是否设为默认通知邮箱 -->
+    <view wx:if="{{showSetDefaultOption}}" class="evm-check-row" bindtap="toggleAsDefault">
+      <view class="evm-checkbox {{asDefault ? 'evm-checkbox-on' : ''}}">
+        <view wx:if="{{asDefault}}" class="evm-check-mark"></view>
+      </view>
+      <text class="evm-check-text">同时设为个人默认通知邮箱</text>
+    </view>
+
+    <text class="evm-privacy">通知邮箱仅用于发送私聊提醒，不会随帖子公开展示</text>
+
+    <view class="evm-actions">
+      <button class="evm-btn evm-btn-cancel" bindtap="onClose">取消</button>
+      <button
+        class="evm-btn evm-btn-confirm"
+        loading="{{verifying}}"
+        disabled="{{verifying}}"
+        bindtap="handleVerify"
+      >
+        {{verifying ? '验证中...' : '确认验证'}}
+      </button>
+    </view>
+  </view>
+</view>

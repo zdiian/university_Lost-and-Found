@@ -25,7 +25,8 @@ function request(options) {
       method = 'GET',
       data = {},
       isToken = true,
-      showLoading = false
+      showLoading = false,
+      silent = false
     } = options
 
     // 显示加载提示
@@ -47,53 +48,60 @@ function request(options) {
     }
 
     // 发起请求
-    wx.request({
+    const reqConfig = {
       url: app.globalData.baseUrl + url,
       method: method,
-      data: data,
       header: header,
       success(res) {
         // HTTP 状态码异常处理
         if (res.statusCode === 401) {
-          // Token 过期，清除登录状态
-          app.clearLoginState()
-          wx.showModal({
-            title: '提示',
-            content: '登录已过期，请重新登录',
-            showCancel: false,
-            success() {
-              // 跳转到个人页面重新登录
-              wx.switchTab({ url: '/pages/mine/index' })
-            }
-          })
+          if (!silent) {
+            // Token 过期，清除登录状态
+            app.clearLoginState()
+            wx.showModal({
+              title: '提示',
+              content: '登录已过期，请重新登录',
+              showCancel: false,
+              success() {
+                // 跳转到个人页面重新登录
+                wx.switchTab({ url: '/pages/mine/index' })
+              }
+            })
+          }
           reject(new Error('登录已过期'))
           return
         }
 
         if (res.statusCode !== 200) {
-          wx.showToast({ title: '请求失败: ' + res.statusCode, icon: 'none' })
+          if (!silent) {
+            wx.showToast({ title: '请求失败: ' + res.statusCode, icon: 'none' })
+          }
           reject(new Error('HTTP ' + res.statusCode))
           return
         }
 
         // 解析业务状态码
-        const bizData = res.data
+        const bizData = res.data || {}
         if (bizData.code === 401) {
-          app.clearLoginState()
-          wx.showModal({
-            title: '提示',
-            content: '登录已过期，请重新登录',
-            showCancel: false,
-            success() {
-              wx.switchTab({ url: '/pages/mine/index' })
-            }
-          })
+          if (!silent) {
+            app.clearLoginState()
+            wx.showModal({
+              title: '提示',
+              content: '登录已过期，请重新登录',
+              showCancel: false,
+              success() {
+                wx.switchTab({ url: '/pages/mine/index' })
+              }
+            })
+          }
           reject(new Error('登录已过期'))
           return
         }
 
         if (bizData.code !== 200) {
-          wx.showToast({ title: bizData.msg || '操作失败', icon: 'none' })
+          if (!silent) {
+            wx.showToast({ title: bizData.msg || '操作失败', icon: 'none' })
+          }
           reject(new Error(bizData.msg || '操作失败'))
           return
         }
@@ -103,13 +111,15 @@ function request(options) {
       },
       fail(err) {
         // 网络异常处理
-        const errMsg = err.errMsg || ''
-        if (errMsg.includes('timeout')) {
-          wx.showToast({ title: '请求超时，请重试', icon: 'none' })
-        } else if (errMsg.includes('fail')) {
-          wx.showToast({ title: '网络连接异常', icon: 'none' })
-        } else {
-          wx.showToast({ title: '请求失败', icon: 'none' })
+        if (!silent) {
+          const errMsg = err.errMsg || ''
+          if (errMsg.includes('timeout')) {
+            wx.showToast({ title: '请求超时，请重试', icon: 'none' })
+          } else if (errMsg.includes('fail')) {
+            wx.showToast({ title: '网络连接异常', icon: 'none' })
+          } else {
+            wx.showToast({ title: '请求失败', icon: 'none' })
+          }
         }
         reject(err)
       },
@@ -119,7 +129,11 @@ function request(options) {
           wx.hideLoading()
         }
       }
-    })
+    }
+    if (data !== undefined && !(method === 'DELETE' && Object.keys(data || {}).length === 0)) {
+      reqConfig.data = data
+    }
+    wx.request(reqConfig)
   })
 }
 
