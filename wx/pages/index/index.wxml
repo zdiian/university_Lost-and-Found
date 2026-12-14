@@ -3,12 +3,18 @@
 
   <!-- ========== 沉浸式品牌头 ========== -->
   <view class="hero">
+    <!-- 科技点阵雷达（右上锚定）与 SUIT 线稿水印（左下锚定） -->
+    <image class="hero-bg-radar" src="/images/hero-radar-top.png" mode="aspectFit" />
+    <image class="hero-bg-watermark" src="/images/hero-watermark-bottom.png" mode="widthFix" />
+
     <!-- 状态栏占位 -->
     <view style="height: {{statusBarHeight}}px;"></view>
 
     <!-- 导航标题行 -->
     <view class="hero-nav">
+      <image class="hero-crest" src="/images/hero-crest-mini.png" mode="aspectFit" />
       <text class="hero-brand">深信校园失物招领</text>
+      <text class="hero-suit-pill">SUIT</text>
     </view>
 
     <!-- 标语 -->
