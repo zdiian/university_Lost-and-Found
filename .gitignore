@@ -17,6 +17,8 @@
 /.local/
 /.private/
 /.verify*/
+/docs/sync/
+ai-output/
 **/application-local.*
 **/application-private.*
 
