@@ -68,6 +68,32 @@ def wait_for(process, tcp_port):
     return False
 
 
+def find_mysqld():
+    mysqld = shutil.which("mysqld")
+    if not mysqld and os.name != "nt":
+        mysqld = shutil.which("mysqld", path="/usr/sbin:/usr/local/sbin")
+    if not mysqld:
+        raise RuntimeError("mysqld not found in PATH")
+    return mysqld
+
+
+def mysqld_server(data, tmp):
+    mysqld = find_mysqld()
+    server = [mysqld, "--no-defaults", "--datadir=" + str(data)]
+    if os.name == "nt":
+        server.extend(["--console", "--basedir=" + str(Path(mysqld).parents[1])])
+    else:
+        sock = tmp / "mysql.sock"
+        if len(str(sock).encode("utf-8")) > 95:
+            sock = Path(tempfile.gettempdir()) / ("lf-my-" + secrets.token_hex(6) + ".sock")
+        server.extend([
+            "--socket=" + str(sock),
+            "--pid-file=" + str(tmp / "mysqld.pid"),
+            "--secure-file-priv=NULL",
+        ])
+    return server
+
+
 def verify(tmp):
     db_port, web_port = port(), port()
     assert db_port != web_port
@@ -76,10 +102,7 @@ def verify(tmp):
     module.mkdir()
     shutil.copyfile(JAVA / "pom.xml", module / "pom.xml")
     password = secrets.token_hex(24)
-    mysqld = shutil.which("mysqld")
-    server = [mysqld, "--no-defaults", "--datadir=" + str(data), "--console"]
-    if os.name == "nt":
-        server.append("--basedir=" + str(Path(mysqld).parents[1]))
+    server = mysqld_server(data, tmp)
     init = run(server + ["--initialize-insecure"], tmp, ENV)
     check(init.returncode == 0, "temporary MySQL data directory")
     init_file = tmp / "bootstrap.sql"
@@ -260,6 +283,10 @@ def verify(tmp):
                     proc.wait(15)
             finally:
                 stop(proc)
+        if os.name != "nt":
+            for arg in server:
+                if arg.startswith("--socket="):
+                    Path(arg.split("=", 1)[1]).unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

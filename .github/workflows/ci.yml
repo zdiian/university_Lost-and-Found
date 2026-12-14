@@ -1,0 +1,116 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - feat/**
+      - fix/**
+      - chore/**
+      - docs/**
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-verify:
+    name: 后端编译与隔离验收
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: springboot/pom.xml
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Prepare isolated MySQL 8 binary
+        run: |
+          set -euo pipefail
+          if ! command -v mysqld >/dev/null 2>&1 && [ ! -x /usr/sbin/mysqld ]; then
+            sudo apt-get update
+            sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends mysql-server
+          fi
+          sudo systemctl stop mysql >/dev/null 2>&1 || true
+          if command -v apparmor_parser >/dev/null 2>&1 && [ -f /etc/apparmor.d/usr.sbin.mysqld ]; then
+            sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mysqld >/dev/null 2>&1 || true
+          fi
+          export PATH="/usr/sbin:$PATH"
+          mysqld --version
+          mysql --version
+
+      - name: Compile backend and build classpath
+        run: |
+          mvn -B -f springboot/pom.xml compile \
+            org.apache.maven.plugins:maven-dependency-plugin:3.7.0:build-classpath \
+            -Dmdep.outputFile=target/classpath.txt
+
+      - name: Run isolated backend regression tests
+        run: python3 -B scripts/verify.py
+
+      - name: Run isolated email regression tests (when present)
+        run: |
+          set -euo pipefail
+          if [ -f springboot/src/test/python/verify_email.py ]; then
+            python3 -B springboot/src/test/python/verify_email.py
+          else
+            echo "Skip verify_email.py (not present on this branch)"
+          fi
+
+      - name: Verify executable JAR packaging
+        run: mvn -B -f springboot/pom.xml package -DskipTests
+
+  vue-build:
+    name: Vue 管理端构建
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: vue/package-lock.json
+
+      - name: Install locked dependencies
+        run: npm --prefix vue ci
+
+      - name: Build Vue admin app
+        run: npm --prefix vue run build
+
+  wx-check:
+    name: 微信小程序静态检查
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Run WeChat mini-program static checks
+        run: node scripts/check-wx.cjs
