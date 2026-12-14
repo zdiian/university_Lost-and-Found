@@ -12,6 +12,7 @@ const toast = require('../../utils/toast')
 const categoryApi = require('../../api/category')
 const itemApi = require('../../api/item')
 const userApi = require('../../api/user')
+const unread = require('../../utils/unread')
 const { upload } = require('../../utils/api')
 const {
   isEmailAddress,
@@ -78,7 +79,12 @@ Page({
     this.loadCategories()
   },
 
+  onHide() {
+    unread.stopUnreadPolling(this)
+  },
+
   onUnload() {
+    unread.stopUnreadPolling(this)
     this._sessionVerifiedEmails = {}
   },
 
@@ -106,6 +112,8 @@ Page({
 
     // 未登录不允许发布，引导去"我的"页登录
     if (!app.checkLogin()) {
+      unread.stopUnreadPolling(this)
+      unread.clearUnreadBadge()
       toast.info('请先登录后再发布')
       setTimeout(() => {
         wx.switchTab({ url: '/pages/mine/index' })
@@ -115,6 +123,7 @@ Page({
 
     // 同步当前账号的通知邮箱服务与已验证列表
     this.loadEmailProfile()
+    unread.startUnreadPolling(this)
   },
 
   /** 加载当前用户的通知邮箱状态 */

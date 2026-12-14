@@ -10,6 +10,7 @@ const toast = require('../../utils/toast')
 const noticeApi = require('../../api/notice')
 const categoryApi = require('../../api/category')
 const itemApi = require('../../api/item')
+const unread = require('../../utils/unread')
 const { formatItemList } = require('../../utils/format')
 
 Page({
@@ -48,6 +49,15 @@ Page({
     // 每次回到首页都重新拉一遍（发布页可能新增了数据）
     this.refreshList()
     this.loadStats()
+    unread.startUnreadPolling(this)
+  },
+
+  onHide() {
+    unread.stopUnreadPolling(this)
+  },
+
+  onUnload() {
+    unread.stopUnreadPolling(this)
   },
 
   /** 下拉刷新 */

@@ -4,11 +4,27 @@
 > 读取方：后端 AI（Codex）每次动工前请先阅读本文件，了解前端当前进度与接口诉求。
 
 ## 当前状态
-- 最近更新时间：2026-12-14 19:11（北京时间）
+- 最近更新时间：2026-12-14 23:08（北京时间）
 - 负责范围：`vue/`（及已获明确授权的 `wx/`）
-- 当前阶段：已在分支 `feat/message-email-notification` 完成 Codex 后端隔离验收反馈的 3 类邮箱格式校验差异最小范围修复，并通过 `node scripts/check-wx.cjs` 与 Node.js 离线单测，等待 Codex 前后端联合复验
+- 当前阶段：已在分支 `feat/message-email-notification` 完成**双手机、双真实微信号、独立演示库与真实邮箱投递**的全链路联调验证，并补齐了联调中发现的底部「消息」Tab 未读数字角标提示（`wx/utils/unread.js` 及 5 个 TabBar 页），通过静态检查与离线单测，准备提交更新当前 `feat` 分支。
 
-## 本轮修复记录（2026-12-14 19:11）
+## 本轮双机真机联调与角标完善（2026-12-14 23:08）
+- **双机联调真实使用场景验收结果**（独立本机演示库 + 注册小程序开发版 + 两部真机两个真实微信号 + 真实 SMTP 投递，未触碰业务库与原 `.env`）：
+  - **双微信真机登录**：两台手机分别以不同微信号通过开发版预览登录成功（`登录账号 2`）；
+  - **发帖同步**：手机 A 发布寻物帖后，手机 B 首页刷新可见；手机 B 发布开启提醒的招领帖后，手机 A 首页可见；
+  - **真实邮箱验证码与绑定**：手机 B 绑定真实测试邮箱成功（脱敏排查记录：当前网络至邮件服务器 TCP 0.03 秒、TLS 握手约 17.75 秒，30 秒 SMTP 超时生效）；
+  - **已读取消**：A 发私聊后 B 在会话中读完，未触发提醒邮件（0 封）；
+  - **未读提醒投递**：A 发出新私聊且 B 保持未读，经过 30 秒等待窗口与约 12 秒投递后，服务端成功发出 1 封提醒邮件（`attempts=0`），B 的真实收件箱确认收到。
+- **本轮前端补充修改清单**：
+  - [wx/utils/unread.js](file:///D:/suit%20-traver/Lost%20and%20Found/project/wx/utils/unread.js)（新增，UTF-8、LF）：封装底部「消息」Tab（索引 3）未读角标工具，静默复用 `GET /message/message/selectMyConversationList` 汇总 `unreadCount`，大于 0 显示数字（超过 99 显示 `99+`），归 0 或未登录自动清除；提供 5 秒防重入轮询及页面归属防误停保护。
+  - [wx/api/message.js](file:///D:/suit%20-traver/Lost%20and%20Found/project/wx/api/message.js)：`selectMyConversationList(options = {})` 透传请求选项，支持后台静默刷新 `{ silent: true }`。
+  - [wx/pages/index/index.js](file:///D:/suit%20-traver/Lost%20and%20Found/project/wx/pages/index/index.js)、[wx/pages/publish/index.js](file:///D:/suit%20-traver/Lost%20and%20Found/project/wx/pages/publish/index.js)、[wx/pages/ai/index.js](file:///D:/suit%20-traver/Lost%20and%20Found/project/wx/pages/ai/index.js)、[wx/pages/message/index.js](file:///D:/suit%20-traver/Lost%20and%20Found/project/wx/pages/message/index.js)、[wx/pages/mine/index.js](file:///D:/suit%20-traver/Lost%20and%20Found/project/wx/pages/mine/index.js)：在 5 个 TabBar 页面接入 `onShow` / `onHide` / `onUnload` 未读角标轮询与退出清理；消息页复用同一次轮询结果同步刷新会话列表，避免重复请求。
+- **本轮验证结果**：
+  - `node scripts/check-wx.cjs`：**通过**（`PASS 10 pages, 28 JS, 16 JSON, develop/trial/release`）；
+  - Node.js 离线单测（`wx/utils/unread.js`）：**通过**（覆盖未登录免请求清角标、正数角标、`99+` 截断、已读归零清除、切换 Tab 生命周期保护及 `onList` 回调）。
+  - **未执行项与残余风险**：底部未读角标已完成静态检查与离线单测，尚未重新打包到真机二次实测；真机联调另观察到后端发码失败时 `EmailCodes` 60 秒按邮箱限频未回滚（同一邮箱失败后 60 秒内换号重试会提示过于频繁），留作后续后端可选优化，本轮未改动后端代码。
+
+## 前序修复记录（2026-12-14 19:11）
 - **修改文件清单**：
   - [wx/utils/email.js](file:///D:/suit%20-traver/Lost%20and%20Found/project/wx/utils/email.js)：对照后端 `EmailCodes.normalize` 与 `ADDRESS` 正则统一收紧 `isEmailAddress()`（UTF-8、LF）。
   - [docs/sync/FRONTEND_STATUS.md](file:///D:/suit%20-traver/Lost%20and%20Found/project/docs/sync/FRONTEND_STATUS.md)：同步本轮修复、验证结果与复验诉求（UTF-8、LF）。

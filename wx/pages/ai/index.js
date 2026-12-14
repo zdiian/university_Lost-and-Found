@@ -10,6 +10,7 @@
 const { aiChatStream } = require('../../api/ai')
 const { formatItemList } = require('../../utils/format')
 const toast = require('../../utils/toast')
+const unread = require('../../utils/unread')
 
 // 欢迎区快捷提问
 const quickQuestions = [
@@ -41,7 +42,16 @@ Page({
     })
   },
 
+  onShow() {
+    unread.startUnreadPolling(this)
+  },
+
+  onHide() {
+    unread.stopUnreadPolling(this)
+  },
+
   onUnload() {
+    unread.stopUnreadPolling(this)
     // 页面退了就别让流继续跑
     if (this._chatTask) {
       this._chatTask.abort()

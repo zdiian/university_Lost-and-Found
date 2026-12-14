@@ -16,6 +16,7 @@ const { wxLogin, logout } = require('../../api/login')
 const { updateProfile, getEmailProfile, setDefaultEmail, unbindEmail } = require('../../api/user')
 const { normalizeEmailProfile, createEmptyEmailProfile } = require('../../utils/email')
 const toast = require('../../utils/toast')
+const unread = require('../../utils/unread')
 
 Page({
   data: {
@@ -56,6 +57,20 @@ Page({
 
   onShow() {
     this.checkLoginState()
+    if (getApp().checkLogin()) {
+      unread.startUnreadPolling(this)
+    } else {
+      unread.stopUnreadPolling(this)
+      unread.clearUnreadBadge()
+    }
+  },
+
+  onHide() {
+    unread.stopUnreadPolling(this)
+  },
+
+  onUnload() {
+    unread.stopUnreadPolling(this)
   },
 
   /**
@@ -173,6 +188,7 @@ Page({
 
           // 保存登录状态
           getApp().setLoginState(token, localUserInfo)
+          unread.startUnreadPolling(that)
 
           if (alreadyHasProfile) {
             // 老用户且已设置过头像 → 直接进个人主页，不用重新设置
@@ -506,6 +522,8 @@ Page({
 
   doLogout() {
     getApp().clearLoginState()
+    unread.stopUnreadPolling(this)
+    unread.clearUnreadBadge()
     this.setData({
       isLoggedIn: false,
       hasProfile: false,
