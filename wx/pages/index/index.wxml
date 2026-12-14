@@ -8,7 +8,7 @@
 
     <!-- 导航标题行 -->
     <view class="hero-nav">
-      <text class="hero-brand">校园失物招领</text>
+      <text class="hero-brand">深信校园失物招领</text>
     </view>
 
     <!-- 标语 -->
