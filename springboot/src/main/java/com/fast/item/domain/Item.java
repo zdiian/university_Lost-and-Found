@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 
 import java.util.Date;
@@ -75,4 +76,13 @@ public class Item {
     //搜索关键词(小程序搜索用, 一个词同时匹配标题/描述/地点)
     @TableField(exist = false)
     private String keyword;
+
+    // 仅用于发布请求，授权存放在独立表中。
+    @TableField(exist = false)
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    private Boolean emailNotify;
+
+    @TableField(exist = false)
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    private Long notifyEmailId;
 }

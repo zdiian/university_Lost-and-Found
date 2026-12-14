@@ -3,6 +3,7 @@ package com.fast.message.service.impl;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fast.message.domain.Message;
+import com.fast.mail.service.EmailNotices;
 import com.fast.message.mapper.MessageMapper;
 import com.fast.message.service.IMessageService;
 import jakarta.annotation.Resource;
@@ -19,6 +20,8 @@ import java.util.List;
 public class MessageServiceImpl implements IMessageService {
     @Resource
     private MessageMapper messageMapper;
+    @Resource
+    private EmailNotices emailNotices;
 
     /**
      * 分页查询消息列表
@@ -97,6 +100,8 @@ public class MessageServiceImpl implements IMessageService {
         message.setContent(message.getContent().trim());
         message.setIsRead(0);
         message.setCreateTime(new Date());
-        return messageMapper.insert(message);
+        int rows = messageMapper.insert(message);
+        if (rows > 0) emailNotices.enqueue(message);
+        return rows;
     }
 }
